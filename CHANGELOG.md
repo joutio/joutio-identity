@@ -1,3 +1,9 @@
+## [0.0.3](https://github.com/joutio/joutio-identity/compare/v0.0.2...v0.0.3) (2026-12-03)
+
+### Performance Improvements
+
+* **deps:** bump joutio-parent to 0.0.3 ([06c2aa8](https://github.com/joutio/joutio-identity/commit/06c2aa8a65265fed3c63316b842f7ba836bced1d))
+
 ## [0.0.2](https://github.com/joutio/joutio-identity/compare/v0.0.1...v0.0.2) (2026-12-03)
 
 ### Bug Fixes
