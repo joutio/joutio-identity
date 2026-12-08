@@ -61,15 +61,6 @@ public class UserReportRepositoryAdapter implements UserReportRepositoryPort {
 
     @Override
     @Transactional(readOnly = true)
-    public List<UserReport> findOpenByTargetUserId(String targetUserId) {
-        return repository.findByTargetUserIdAndStatusOrderByCreatedAtDesc(targetUserId, UserReportStatus.OPEN)
-                .stream()
-                .map(UserReportEntityMapper::toDomain)
-                .toList();
-    }
-
-    @Override
-    @Transactional(readOnly = true)
     public List<UserReportCount> findCountsByTargetUserIds(List<String> targetUserIds) {
         if (targetUserIds == null || targetUserIds.isEmpty()) {
             return List.of();

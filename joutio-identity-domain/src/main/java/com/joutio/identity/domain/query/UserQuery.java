@@ -15,29 +15,28 @@ public interface UserQuery {
     record UserExistsByEmailQuery(String email) implements UserQuery {}
 
     /**
-     * Le compte en ressource ({@link com.joutio.identity.domain.model.UserResponse}), puis sa valeur entière à
-     * chaque écriture, émise par la projection (statut supprimé compris).
+     * Le compte tel qu'il est stocké ({@link com.joutio.identity.domain.model.User}, {@code null} s'il n'existe pas ;
+     * un compte supprimé reste servi, anonymisé, au statut {@code DELETED}), puis chaque {@code UserEvent} en
+     * {@code EventEnvelope}. Ressource privée {@code account} (lue par le joueur seul) et filtre d'accès du BFF.
      */
     record GetUserQuery(String userId) implements UserQuery {}
 
     /**
-     * Le compte privé du joueur ({@link com.joutio.identity.domain.model.AccountResponse}), puis sa valeur entière à
-     * chaque écriture, émise par la projection ; rien après la suppression.
+     * Le statut public d'un compte ({@link com.joutio.identity.domain.model.UserStatus}, {@code null} sans statut :
+     * compte inconnu ou supprimé), puis chaque {@code UserStatusEvent} en {@code EventEnvelope}. Ressource
+     * {@code user-status}.
      */
-    record GetAccountQuery(String userId) implements UserQuery {}
+    record GetUserStatusQuery(String userId) implements UserQuery {}
 
     /**
-     * Le statut public d'un joueur ({@link com.joutio.identity.domain.model.PlayerStatusResponse} : suspendu, Premium),
-     * puis sa valeur entière à chaque écriture du compte.
+     * Les règles du compte en vigueur ({@link com.joutio.identity.domain.model.AccountPolicy} : CGU à accepter, date
+     * de naissance exigée), communes à tous les joueurs ; le client juge le compte avec elles.
      */
-    record GetPlayerStatusQuery(String userId) implements UserQuery {}
+    record GetAccountPolicyQuery() implements UserQuery {}
 
     record FindUserQuery(String userId) implements UserQuery {}
 
     record FindUserByEmailQuery(String email) implements UserQuery {}
-
-    /** Résolution en lot (recherche admin, enrichissements). */
-    record GetUsersByIdsQuery(List<String> userIds) implements UserQuery {}
 
     record GetUserEntitlementsQuery(String userId) implements UserQuery {}
 

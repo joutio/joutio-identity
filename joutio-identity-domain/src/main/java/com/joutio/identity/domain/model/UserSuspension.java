@@ -1,5 +1,7 @@
 package com.joutio.identity.domain.model;
 
+import org.jspecify.annotations.Nullable;
+
 import java.time.Instant;
 
 /**
@@ -11,14 +13,14 @@ import java.time.Instant;
 public record UserSuspension(
         String suspensionId,
         UserSuspensionReason reason,
-        String note,
+        @Nullable String note,
         String suspendedBy,
         Instant suspendedAt,
-        Instant suspendedUntil,
-        Instant reinstatedAt,
-        String reinstatedBy,
-        SuspensionReinstatementReason reinstatementReason,
-        String reinstatementNote
+        @Nullable Instant suspendedUntil,
+        @Nullable Instant reinstatedAt,
+        @Nullable String reinstatedBy,
+        @Nullable SuspensionReinstatementReason reinstatementReason,
+        @Nullable String reinstatementNote
 ) {
 
     /** Vrai si la suspension est définitive (aucune échéance). */

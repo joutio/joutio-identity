@@ -14,9 +14,6 @@ public interface UserReportJpaRepository extends JpaRepository<UserReportEntity,
 
     List<UserReportEntity> findByTargetUserIdOrderByCreatedAtDesc(String targetUserId);
 
-    List<UserReportEntity> findByTargetUserIdAndStatusOrderByCreatedAtDesc(
-            String targetUserId, UserReportStatus status);
-
     long countByStatus(UserReportStatus status);
 
     @Query("SELECT COUNT(DISTINCT r.targetUserId) FROM UserReportEntity r WHERE r.status = :status")

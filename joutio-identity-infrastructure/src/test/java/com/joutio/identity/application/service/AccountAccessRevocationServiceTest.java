@@ -60,6 +60,6 @@ class AccountAccessRevocationServiceTest {
         return new User(
                 "user-1", "user@joutio.dev", Set.of(), now, AccountStatus.SUSPENDED,
                 new UserSuspension(suspensionId, UserSuspensionReason.SPAM, null, "admin-1",
-                        now, null, null, null, null, null));
+                        now, null, null, null, null, null), null);
     }
 }

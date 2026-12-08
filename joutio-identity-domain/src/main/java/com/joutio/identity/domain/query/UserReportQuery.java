@@ -5,12 +5,6 @@ import com.joutio.identity.domain.model.UserReportSummaryFilter;
 
 public interface UserReportQuery {
 
-    record GetUserReportByIdQuery(String reportId) {
-    }
-
-    record GetUserReportsByTargetQuery(String targetUserId) {
-    }
-
     /** File des joueurs signalés de la console → {@code AdminUserPage}. */
     record GetReportedUserPageQuery(
             UserReportSummaryFilter filter,

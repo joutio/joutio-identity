@@ -1,35 +1,32 @@
 package com.joutio.identity.application.handler.query;
 
 import com.joutio.identity.domain.model.AccountPolicy;
-import com.joutio.identity.domain.model.AccountResponse;
-import com.joutio.identity.domain.model.AccountStatus;
-import com.joutio.identity.domain.model.PlayerStatusResponse;
-import com.joutio.identity.domain.model.UserResponse;
-import com.joutio.microservice.core.infrastructure.in.api.response.SearchResponse;
-import com.joutio.identity.domain.exception.UserProblems;
 import com.joutio.identity.domain.model.User;
+import com.joutio.identity.domain.model.UserStatus;
 import com.joutio.identity.domain.port.out.UserRepositoryPort;
+import com.joutio.identity.domain.port.out.UserStatusRepositoryPort;
+import com.joutio.microservice.core.infrastructure.in.api.response.SearchResponse;
 import com.joutio.identity.domain.query.UserQuery;
 import org.axonframework.queryhandling.QueryHandler;
 import org.springframework.stereotype.Component;
 
-import java.util.List;
 import java.util.Optional;
 
 /**
- * Handler Axon — Point d'entrée des queries sur le bus Axon.
- * Délègue aux ports sortants. Ne contient aucune logique propre.
- * UserQueryService fait la même chose pour les appels locaux (intra-service).
+ * Lectures du compte sur le bus : les records tels qu'ils sont stockés, leurs événements émis par les projections
+ * ({@code UserProjection}, {@code UserStatusProjection}). Aucune logique propre.
  */
 @Component
 public class UserQueryHandler {
 
     private final UserRepositoryPort userReadPort;
-
+    private final UserStatusRepositoryPort statuses;
     private final AccountPolicy accountPolicy;
 
-    public UserQueryHandler(UserRepositoryPort userReadPort, AccountPolicy accountPolicy) {
+    public UserQueryHandler(UserRepositoryPort userReadPort, UserStatusRepositoryPort statuses,
+                            AccountPolicy accountPolicy) {
         this.userReadPort = userReadPort;
+        this.statuses = statuses;
         this.accountPolicy = accountPolicy;
     }
 
@@ -48,27 +45,22 @@ public class UserQueryHandler {
         return userReadPort.existsById(query.userId());
     }
 
-    /** Le compte en ressource ; ses événements publics viennent de {@code UserProjection}. */
+    /** Le compte tel qu'il est stocké, {@code null} s'il n'existe pas (un compte supprimé reste servi, {@code DELETED}). */
     @QueryHandler
-    public UserResponse handle(UserQuery.GetUserQuery query) {
-        return userReadPort.findById(query.userId())
-                .map(UserResponse::of)
-                .orElseThrow(() -> new UserProblems.UserNotFoundProblem(query.userId()));
+    public User handle(UserQuery.GetUserQuery query) {
+        return userReadPort.findById(query.userId()).orElse(null);
     }
 
-    /** Le compte privé en ressource, {@code null} s'il n'existe pas ou est supprimé ; ses écritures viennent de {@code UserProjection}. */
+    /** Le statut public tel qu'il est stocké, {@code null} sans statut (compte inconnu ou supprimé). */
     @QueryHandler
-    public AccountResponse handle(UserQuery.GetAccountQuery query) {
-        return userReadPort.findById(query.userId())
-                .filter(user -> user.status() != AccountStatus.DELETED)
-                .map(user -> AccountResponse.of(user, accountPolicy))
-                .orElse(null);
+    public UserStatus handle(UserQuery.GetUserStatusQuery query) {
+        return statuses.find(query.userId()).orElse(null);
     }
 
-    /** Le statut public en ressource, {@code null} sans compte ; ses écritures viennent de {@code UserProjection}. */
+    /** Les règles du compte en vigueur, communes à tous les joueurs. */
     @QueryHandler
-    public PlayerStatusResponse handle(UserQuery.GetPlayerStatusQuery query) {
-        return userReadPort.findById(query.userId()).map(PlayerStatusResponse::of).orElse(null);
+    public AccountPolicy handle(UserQuery.GetAccountPolicyQuery query) {
+        return accountPolicy;
     }
 
     @QueryHandler
@@ -79,10 +71,5 @@ public class UserQueryHandler {
     @QueryHandler
     public Optional<User> handle(UserQuery.FindUserByEmailQuery query) {
         return userReadPort.findByEmail(query.email());
-    }
-
-    @QueryHandler
-    public List<User> handle(UserQuery.GetUsersByIdsQuery query) {
-        return userReadPort.findAllByIds(query.userIds());
     }
 }

@@ -3,126 +3,132 @@ package com.joutio.identity.domain.event;
 import com.joutio.identity.domain.model.PremiumSource;
 import com.joutio.identity.domain.model.SocialProvider;
 import com.joutio.identity.domain.model.SuspensionReinstatementReason;
+import com.joutio.identity.domain.model.User;
 import com.joutio.identity.domain.model.UserSuspensionReason;
+import org.jspecify.annotations.Nullable;
 
 import java.time.Instant;
 import java.time.LocalDate;
 
-public interface UserEvent {
+/**
+ * Le compte d'un joueur ({@code UserAggregate}) : chaque événement porte, dans {@link #user()}, le compte entier après le
+ * changement, à la version de l'événement (séquence de l'agrégat). C'est le record que sert {@code GetUserQuery} et
+ * qu'applique le client. Les autres champs restent pour les consommateurs des autres services.
+ *
+ * <p>Les événements écrits avant la migration V2 n'ont pas de {@code user} ({@code null}) : l'agrégat les rejoue champ
+ * par champ, la projection les ignore.</p>
+ */
+public sealed interface UserEvent {
+
     String userId();
 
+    /** Le compte entier après le changement, à la version de cet événement. */
+    User user();
+
     /**
-     * Événement émis lors de l'enregistrement d'un utilisateur.
-     *
-     * <p>Le compte ne porte plus de mot de passe : l'authentification repose sur un code
-     * à usage unique (OTP email) ou sur un provider social. {@code provider} est non nul
-     * uniquement pour un enregistrement social.</p>
+     * Inscription. {@code provider} est non nul uniquement pour un enregistrement social. Le compte ne porte aucun mot
+     * de passe : l'authentification repose sur un code à usage unique (OTP email) ou sur un provider social.
      */
     record UserRegisteredEvent(
             String userId,
             String email,
-            SocialProvider provider,
-            Instant createdAt
+            @Nullable SocialProvider provider,
+            Instant createdAt,
+            User user
     ) implements UserEvent {
     }
 
-    /**
-     * Événement émis lorsqu'un compte existant lie un nouveau provider social.
-     */
+    /** Un compte existant lie un nouveau provider social. */
     record SocialProviderLinkedEvent(
             String userId,
             SocialProvider provider,
-            Instant linkedAt
+            Instant linkedAt,
+            User user
     ) implements UserEvent {
     }
 
     /**
-     * Événement émis à chaque connexion réussie (OTP ou sociale), y compris la première
-     * connexion qui suit la création du compte.
+     * Connexion réussie (OTP ou sociale), y compris la première qui suit la création du compte. Le compte ne change
+     * pas : seule sa version avance.
      */
     record UserLoggedInEvent(
             String userId,
-            Instant loggedInAt
+            Instant loggedInAt,
+            User user
     ) implements UserEvent {
     }
 
     /**
-     * Événement émis lorsqu'un compte est suspendu.
-     *
-     * <p>L'email est porté par l'événement pour que les consommateurs (email, notification)
-     * soient autosuffisants. {@code suspendedUntil} nul = suspension définitive.</p>
+     * Suspension. L'email est porté pour que les consommateurs (email, notification) soient autosuffisants.
+     * {@code suspendedUntil} nul = suspension définitive.
      */
     record UserSuspendedEvent(
             String userId,
             String email,
             String suspensionId,
             UserSuspensionReason reason,
-            String note,
+            @Nullable String note,
             String suspendedBy,
             Instant suspendedAt,
-            Instant suspendedUntil
+            @Nullable Instant suspendedUntil,
+            User user
     ) implements UserEvent {
     }
 
     /**
-     * Événement transverse émis lors de la suppression définitive d'un compte. Il ne porte
-     * aucune donnée personnelle : uniquement l'identifiant technique et la clé d'audit.
+     * Suppression définitive, transverse : chaque service efface les données du joueur. Le compte porté est anonymisé
+     * (statut {@code DELETED}, e-mail {@code deleted-<userId>@invalid.local}, aucune donnée personnelle).
      */
     record UserAccountDeletedEvent(
             String userId,
             String deletionId,
-            Instant deletedAt
+            Instant deletedAt,
+            User user
     ) implements UserEvent {
     }
 
-    /**
-     * Événement émis lorsqu'un compte est réintégré (manuellement ou par expiration).
-     */
+    /** Réintégration d'un compte suspendu (manuelle ou par expiration). */
     record UserReinstatedEvent(
             String userId,
             String email,
-            String suspensionId,
+            @Nullable String suspensionId,
             SuspensionReinstatementReason reason,
-            String note,
+            @Nullable String note,
             String reinstatedBy,
-            Instant reinstatedAt
+            Instant reinstatedAt,
+            User user
     ) implements UserEvent {
     }
 
-    /**
-     * Événement émis lorsqu'un droit Premium est accordé ou remplacé (prolongation, nouvelle
-     * échéance). {@code premiumUntil} nul = sans échéance.
-     */
+    /** Droit Premium accordé ou remplacé (prolongation, nouvelle échéance). {@code premiumUntil} nul = sans échéance. */
     record UserPremiumGrantedEvent(
             String userId,
             PremiumSource source,
-            Instant premiumUntil,
+            @Nullable Instant premiumUntil,
             String grantedBy,
-            Instant grantedAt
+            Instant grantedAt,
+            User user
     ) implements UserEvent {
     }
 
-    /**
-     * Événement émis lorsqu'un droit Premium est retiré avant son échéance.
-     */
+    /** Droit Premium retiré avant son échéance. */
     record UserPremiumRevokedEvent(
             String userId,
             PremiumSource source,
-            String note,
+            @Nullable String note,
             String revokedBy,
-            Instant revokedAt
+            Instant revokedAt,
+            User user
     ) implements UserEvent {
     }
 
-    /**
-     * Événement émis lorsqu'un joueur renseigne ou corrige sa date de naissance. Donnée privée : aucun
-     * consommateur hors d'identity ne doit la projeter ni l'exposer publiquement.
-     */
+    /** Date de naissance renseignée ou corrigée. Donnée privée : aucun service hors d'identity ne la projette. */
     record UserBirthDateSetEvent(
             String userId,
             LocalDate birthDate,
             String setBy,
-            Instant setAt
+            Instant setAt,
+            User user
     ) implements UserEvent {
     }
 
@@ -130,7 +136,8 @@ public interface UserEvent {
     record UserTermsAcceptedEvent(
             String userId,
             String version,
-            Instant acceptedAt
+            Instant acceptedAt,
+            User user
     ) implements UserEvent {
     }
 }

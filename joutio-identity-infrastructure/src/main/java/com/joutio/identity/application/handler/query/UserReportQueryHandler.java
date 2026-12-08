@@ -1,7 +1,5 @@
 package com.joutio.identity.application.handler.query;
 
-import com.joutio.identity.domain.exception.UserReportProblems;
-import com.joutio.identity.domain.model.UserReport;
 import com.joutio.identity.domain.model.UserReportStats;
 import com.joutio.identity.domain.model.UserReportStatus;
 import com.joutio.identity.domain.port.out.UserReportRepositoryPort;
@@ -11,7 +9,6 @@ import org.axonframework.queryhandling.QueryHandler;
 import org.springframework.stereotype.Component;
 
 import java.time.Instant;
-import java.util.List;
 
 /**
  * Handler Axon des queries de signalements de joueurs.
@@ -26,17 +23,6 @@ public class UserReportQueryHandler {
                                   UserRepositoryPort userRepository) {
         this.reportRepository = reportRepository;
         this.userRepository = userRepository;
-    }
-
-    @QueryHandler
-    public UserReport handle(UserReportQuery.GetUserReportByIdQuery query) {
-        return reportRepository.findById(query.reportId())
-                .orElseThrow(() -> new UserReportProblems.UserReportNotFoundProblem(query.reportId()));
-    }
-
-    @QueryHandler
-    public List<UserReport> handle(UserReportQuery.GetUserReportsByTargetQuery query) {
-        return reportRepository.findByTargetUserId(query.targetUserId());
     }
 
     @QueryHandler

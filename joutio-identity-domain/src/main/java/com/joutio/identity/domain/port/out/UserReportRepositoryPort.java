@@ -21,8 +21,6 @@ public interface UserReportRepositoryPort {
 
     List<UserReport> findByTargetUserId(String targetUserId);
 
-    List<UserReport> findOpenByTargetUserId(String targetUserId);
-
     List<UserReportCount> findCountsByTargetUserIds(List<String> targetUserIds);
 
     UserReportSummaryPage findSummaryPage(UserReportSummaryFilter filter,

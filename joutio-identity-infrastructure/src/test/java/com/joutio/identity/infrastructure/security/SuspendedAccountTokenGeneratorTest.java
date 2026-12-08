@@ -41,7 +41,7 @@ class SuspendedAccountTokenGeneratorTest {
                 AccountStatus.SUSPENDED,
                 new UserSuspension("s1", com.joutio.identity.domain.model.UserSuspensionReason.SPAM,
                         null, "admin-1", Instant.now(), Instant.now().plusSeconds(3600),
-                        null, null, null, null))));
+                        null, null, null, null), null)));
 
         assertThatThrownBy(() -> generator.generate(context))
                 .isInstanceOf(OAuth2AuthenticationException.class);

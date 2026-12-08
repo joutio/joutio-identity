@@ -1,5 +1,7 @@
 package com.joutio.identity.domain.model;
 
+import org.jspecify.annotations.Nullable;
+
 import java.time.Instant;
 
 /**
@@ -10,12 +12,8 @@ import java.time.Instant;
  */
 public record UserPremium(
         PremiumSource source,
-        Instant premiumUntil,
-        String grantedBy,
-        Instant grantedAt
+        @Nullable Instant premiumUntil,
+        @Nullable String grantedBy,
+        @Nullable Instant grantedAt
 ) {
-
-    public boolean active(Instant now) {
-        return PremiumRules.isActive(this, now);
-    }
 }

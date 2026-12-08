@@ -47,15 +47,4 @@ public final class BirthDateRules {
     public static boolean oldEnough(LocalDate birthDate, LocalDate today) {
         return !birthDate.plusYears(MIN_AGE).isAfter(today);
     }
-
-    /**
-     * La date est exigée des comptes créés à partir de {@code requiredSince} (mise en service) ; les comptes
-     * plus anciens la renseignent sans blocage.
-     */
-    public static boolean required(User user, Instant requiredSince) {
-        return user.birthDate() == null
-                && requiredSince != null
-                && user.createdAt() != null
-                && !user.createdAt().isBefore(requiredSince);
-    }
 }

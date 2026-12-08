@@ -11,13 +11,12 @@ import com.joutio.identity.domain.model.AccountStatusRules;
 import com.joutio.identity.domain.model.BirthDateRules;
 import com.joutio.identity.domain.model.PremiumRules;
 import com.joutio.identity.domain.model.SocialProvider;
+import com.joutio.identity.domain.model.User;
 import com.joutio.identity.domain.model.UserPremium;
 import com.joutio.identity.domain.model.UserReportRules;
 import com.joutio.identity.domain.model.UserSuspension;
 import com.joutio.identity.domain.port.out.EmailClaimPort;
 import com.joutio.microservice.core.domain.constant.JoutioConstants;
-import com.joutio.identity.domain.event.UserEvent.UserAccountDeletedEvent;
-import lombok.Getter;
 import org.axonframework.commandhandling.CommandHandler;
 import org.axonframework.eventsourcing.EventSourcingHandler;
 import org.axonframework.modelling.command.AggregateIdentifier;
@@ -27,39 +26,24 @@ import org.axonframework.spring.stereotype.Aggregate;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.HashSet;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
 /**
- * UserAggregate - Gère le cycle de vie d'un utilisateur.
+ * Le compte d'un joueur ({@code userId}) : inscription, providers liés, connexions, date de naissance, CGU, Premium,
+ * suspension, suppression. Son état est le record {@link User} ; chaque événement le porte entier, à la version de
+ * l'événement ({@link #nextVersion()}).
  *
- * <p>Aucun credential n'est porté par l'agrégat : l'authentification est passwordless
- * (code OTP email) ou sociale (provider OIDC). L'agrégat porte aussi le statut de compte
- * ({@link AccountStatus}), la dernière suspension connue et le droit Premium ({@link UserPremium}).</p>
+ * <p>Aucun credential : l'authentification est passwordless (code OTP email) ou sociale (provider OIDC).</p>
  */
-@Getter
 @Aggregate
 public class UserAggregate {
 
     @AggregateIdentifier
     private String userId;
 
-    private String email;
-
-    private Set<SocialProvider> linkedSocialAccounts;
-
-    private Instant lastLoginAt;
-
-    private AccountStatus status = AccountStatus.ACTIVE;
-
-    private UserSuspension suspension;
-
-    private UserPremium premium;
-
-    /** Privée : jamais portée par un événement public autre que {@link UserEvent.UserBirthDateSetEvent}. */
-    private LocalDate birthDate;
-    /** Dernière version des CGU acceptée. */
-    private String termsVersion;
+    private User user;
 
     // Constructeur par défaut requis par Axon
     protected UserAggregate() {
@@ -68,75 +52,46 @@ public class UserAggregate {
     @CommandHandler
     public UserAggregate(UserCommand.RegisterUserCommand command, EmailClaimPort emailClaimPort) {
         validateRegistration(command.userId(), command.email(), emailClaimPort);
-
-        AggregateLifecycle.apply(
-                new UserEvent.UserRegisteredEvent(
-                        command.userId(),
-                        command.email(),
-                        null,
-                        Instant.now()
-                )
-        );
+        register(command.userId(), command.email(), null);
     }
 
     @CommandHandler
     public UserAggregate(UserCommand.RegisterUserWithSocialCommand command, EmailClaimPort emailClaimPort) {
         validateProvider(command.userId(), command.provider());
         validateRegistration(command.userId(), command.email(), emailClaimPort);
-
-        AggregateLifecycle.apply(
-                new UserEvent.UserRegisteredEvent(
-                        command.userId(),
-                        command.email(),
-                        command.provider(),
-                        Instant.now()
-                )
-        );
+        register(command.userId(), command.email(), command.provider());
     }
 
     @CommandHandler
     public void handle(UserCommand.LinkSocialProviderCommand command) {
         validateProvider(command.userId(), command.provider());
-
-        if (linkedSocialAccounts != null && linkedSocialAccounts.contains(command.provider())) {
+        if (user.linkedSocialAccounts().contains(command.provider())) {
             return;
         }
-
-        AggregateLifecycle.apply(
-                new UserEvent.SocialProviderLinkedEvent(
-                        command.userId(),
-                        command.provider(),
-                        Instant.now()
-                )
-        );
+        Set<SocialProvider> providers = new HashSet<>(user.linkedSocialAccounts());
+        providers.add(command.provider());
+        AggregateLifecycle.apply(new UserEvent.SocialProviderLinkedEvent(userId, command.provider(), Instant.now(),
+                next(user.withLinkedSocialAccounts(providers))));
     }
 
     @CommandHandler
     public void handle(UserCommand.RecordUserLoginCommand command) {
-        AggregateLifecycle.apply(
-                new UserEvent.UserLoggedInEvent(
-                        command.userId(),
-                        Instant.now()
-                )
-        );
+        AggregateLifecycle.apply(new UserEvent.UserLoggedInEvent(userId, Instant.now(), next(user)));
     }
 
     @CommandHandler
-    public void handle(UserCommand.DeleteAccountCommand command,
-                       EmailClaimPort emailClaimPort) {
+    public void handle(UserCommand.DeleteAccountCommand command, EmailClaimPort emailClaimPort) {
         if (JoutioConstants.SYSTEM_USER_ID.equals(userId)) {
             throw new UserReportProblems.SystemAccountNotSuspendableProblem(userId);
         }
-        if (status == AccountStatus.DELETED) {
+        if (user.status() == AccountStatus.DELETED) {
             return;
         }
-        if (email != null) {
-            emailClaimPort.release(email, userId);
+        if (user.email() != null) {
+            emailClaimPort.release(user.email(), userId);
         }
-        AggregateLifecycle.apply(new UserAccountDeletedEvent(
-                userId,
-                command.deletionId(),
-                command.deletedAt()));
+        AggregateLifecycle.apply(new UserEvent.UserAccountDeletedEvent(userId, command.deletionId(),
+                command.deletedAt(), next(user.deleted())));
     }
 
     @CommandHandler
@@ -144,9 +99,7 @@ public class UserAggregate {
         if (JoutioConstants.SYSTEM_USER_ID.equals(userId)) {
             throw new UserReportProblems.SystemAccountNotSuspendableProblem(userId);
         }
-        if (status == AccountStatus.SUSPENDED
-                && AccountStatusRules.isSuspended(status,
-                suspension == null ? null : suspension.suspendedUntil(), command.suspendedAt())) {
+        if (AccountStatusRules.isSuspended(user.status(), suspendedUntil(), command.suspendedAt())) {
             throw new UserReportProblems.AlreadySuspendedProblem(userId);
         }
         if (command.reason() == null) {
@@ -157,40 +110,33 @@ public class UserAggregate {
                 .ifPresent(detail -> {
                     throw new UserReportProblems.InvalidSuspensionProblem(userId, detail);
                 });
-
-        AggregateLifecycle.apply(new UserEvent.UserSuspendedEvent(
-                userId,
-                email,
-                UUID.randomUUID().toString(),
-                command.reason(),
-                command.note(),
-                command.requestedBy(),
-                command.suspendedAt(),
-                command.suspendedUntil()));
+        String suspensionId = UUID.randomUUID().toString();
+        UserSuspension suspension = new UserSuspension(suspensionId, command.reason(), command.note(),
+                command.requestedBy(), command.suspendedAt(), command.suspendedUntil(), null, null, null, null);
+        AggregateLifecycle.apply(new UserEvent.UserSuspendedEvent(userId, user.email(), suspensionId,
+                command.reason(), command.note(), command.requestedBy(), command.suspendedAt(),
+                command.suspendedUntil(), next(user.withStatus(AccountStatus.SUSPENDED, suspension))));
     }
 
     @CommandHandler
     public void handle(UserCommand.ReinstateUserCommand command) {
-        if (status != AccountStatus.SUSPENDED) {
+        if (user.status() != AccountStatus.SUSPENDED) {
             return;
         }
         UserReportRules.noteViolation(command.note()).ifPresent(detail -> {
             throw new UserReportProblems.InvalidSuspensionProblem(userId, detail);
         });
-
-        AggregateLifecycle.apply(new UserEvent.UserReinstatedEvent(
-                userId,
-                email,
-                suspension == null ? null : suspension.suspensionId(),
-                command.reason(),
-                command.note(),
-                command.requestedBy(),
-                command.reinstatedAt()));
+        UserSuspension suspension = user.suspension();
+        UserSuspension reinstated = suspension == null ? null : suspension.reinstated(command.reinstatedAt(),
+                command.requestedBy(), command.reason(), command.note());
+        AggregateLifecycle.apply(new UserEvent.UserReinstatedEvent(userId, user.email(),
+                suspension == null ? null : suspension.suspensionId(), command.reason(), command.note(),
+                command.requestedBy(), command.reinstatedAt(), next(user.withStatus(AccountStatus.ACTIVE, reinstated))));
     }
 
     @CommandHandler
     public void handle(UserCommand.GrantPremiumCommand command) {
-        if (status == AccountStatus.DELETED || JoutioConstants.SYSTEM_USER_ID.equals(userId)) {
+        if (user.status() == AccountStatus.DELETED || JoutioConstants.SYSTEM_USER_ID.equals(userId)) {
             throw new PremiumProblems.PremiumNotGrantableProblem(userId);
         }
         if (command.source() == null || command.grantedAt() == null) {
@@ -199,38 +145,33 @@ public class UserAggregate {
         if (command.premiumUntil() != null && !command.premiumUntil().isAfter(command.grantedAt())) {
             throw new PremiumProblems.InvalidPremiumGrantProblem(userId, "The premium end must be in the future");
         }
+        UserPremium premium = user.premium();
         if (PremiumRules.isActive(premium, command.grantedAt())
                 && premium.source() == command.source()
-                && java.util.Objects.equals(premium.premiumUntil(), command.premiumUntil())) {
+                && Objects.equals(premium.premiumUntil(), command.premiumUntil())) {
             return;
         }
-        AggregateLifecycle.apply(new UserEvent.UserPremiumGrantedEvent(
-                userId,
-                command.source(),
-                command.premiumUntil(),
-                command.requestedBy(),
-                command.grantedAt()));
+        AggregateLifecycle.apply(new UserEvent.UserPremiumGrantedEvent(userId, command.source(),
+                command.premiumUntil(), command.requestedBy(), command.grantedAt(),
+                next(user.withPremium(new UserPremium(command.source(), command.premiumUntil(),
+                        command.requestedBy(), command.grantedAt())))));
     }
 
     @CommandHandler
     public void handle(UserCommand.RevokePremiumCommand command) {
-        if (!PremiumRules.isActive(premium, command.revokedAt())) {
+        if (!PremiumRules.isActive(user.premium(), command.revokedAt())) {
             return;
         }
         UserReportRules.noteViolation(command.note()).ifPresent(detail -> {
             throw new PremiumProblems.InvalidPremiumGrantProblem(userId, detail);
         });
-        AggregateLifecycle.apply(new UserEvent.UserPremiumRevokedEvent(
-                userId,
-                premium.source(),
-                command.note(),
-                command.requestedBy(),
-                command.revokedAt()));
+        AggregateLifecycle.apply(new UserEvent.UserPremiumRevokedEvent(userId, user.premium().source(),
+                command.note(), command.requestedBy(), command.revokedAt(), next(user.withPremium(null))));
     }
 
     @CommandHandler
     public void handle(UserCommand.SetBirthDateCommand command) {
-        if (status == AccountStatus.DELETED || JoutioConstants.SYSTEM_USER_ID.equals(userId)) {
+        if (user.status() == AccountStatus.DELETED || JoutioConstants.SYSTEM_USER_ID.equals(userId)) {
             throw new BirthDateProblems.BirthDateNotEditableProblem(userId);
         }
         Instant requestedAt = command.requestedAt() == null ? Instant.now() : command.requestedAt();
@@ -241,115 +182,57 @@ public class UserAggregate {
         if (!BirthDateRules.oldEnough(command.birthDate(), today)) {
             throw new BirthDateProblems.UnderageProblem(userId);
         }
-        if (command.birthDate().equals(birthDate)) {
+        if (command.birthDate().equals(user.birthDate())) {
             return;
         }
-        AggregateLifecycle.apply(new UserEvent.UserBirthDateSetEvent(
-                userId,
-                command.birthDate(),
-                command.requestedBy(),
-                requestedAt));
-    }
-
-    @EventSourcingHandler
-    public void on(UserEvent.UserBirthDateSetEvent event) {
-        this.birthDate = event.birthDate();
+        AggregateLifecycle.apply(new UserEvent.UserBirthDateSetEvent(userId, command.birthDate(),
+                command.requestedBy(), requestedAt, next(user.withBirthDate(command.birthDate()))));
     }
 
     /** Acceptation des CGU : version non vide (32 caractères au plus), refusée sur un compte supprimé ou système. */
     @CommandHandler
     public void handle(UserCommand.AcceptTermsCommand command) {
-        if (status == AccountStatus.DELETED || JoutioConstants.SYSTEM_USER_ID.equals(userId)) {
+        if (user.status() == AccountStatus.DELETED || JoutioConstants.SYSTEM_USER_ID.equals(userId)) {
             throw new BirthDateProblems.TermsNotAcceptableProblem(userId);
         }
         String version = command.version() == null ? "" : command.version().trim();
         if (version.isEmpty() || version.length() > 32) {
             throw new BirthDateProblems.TermsNotAcceptableProblem(userId);
         }
-        if (version.equals(termsVersion)) {
+        if (version.equals(user.termsVersion())) {
             return;
         }
-        AggregateLifecycle.apply(new UserEvent.UserTermsAcceptedEvent(
-                userId, version, command.requestedAt() == null ? Instant.now() : command.requestedAt()));
+        Instant acceptedAt = command.requestedAt() == null ? Instant.now() : command.requestedAt();
+        AggregateLifecycle.apply(new UserEvent.UserTermsAcceptedEvent(userId, version, acceptedAt,
+                next(user.withTermsAccepted(version, acceptedAt))));
     }
 
+    /** L'état est le compte porté par l'événement. */
     @EventSourcingHandler
-    public void on(UserEvent.UserTermsAcceptedEvent event) {
-        this.termsVersion = event.version();
-    }
-
-    @EventSourcingHandler
-    public void on(UserEvent.UserRegisteredEvent event) {
-        this.linkedSocialAccounts = new HashSet<>();
+    void on(UserEvent event) {
         this.userId = event.userId();
-        this.email = event.email();
-        this.status = AccountStatus.ACTIVE;
-
-        if (event.provider() != null) {
-            this.linkedSocialAccounts.add(event.provider());
-        }
+        this.user = event.user();
     }
 
-    @EventSourcingHandler
-    public void on(UserEvent.SocialProviderLinkedEvent event) {
-        if (this.linkedSocialAccounts == null) {
-            this.linkedSocialAccounts = new HashSet<>();
-        }
-        this.linkedSocialAccounts.add(event.provider());
+    private void register(String userId, String email, SocialProvider provider) {
+        Instant now = Instant.now();
+        AggregateLifecycle.apply(new UserEvent.UserRegisteredEvent(userId, email, provider, now,
+                next(new User(userId, email, provider == null ? Set.of() : Set.of(provider), now))));
     }
 
-    @EventSourcingHandler
-    public void on(UserEvent.UserLoggedInEvent event) {
-        this.lastLoginAt = event.loggedInAt();
+    /** Le compte {@code changed}, à la version de l'événement qui le porte. */
+    private static User next(User changed) {
+        return changed.withVersion(nextVersion());
     }
 
-    @EventSourcingHandler
-    public void on(UserEvent.UserSuspendedEvent event) {
-        this.status = AccountStatus.SUSPENDED;
-        this.suspension = new UserSuspension(
-                event.suspensionId(),
-                event.reason(),
-                event.note(),
-                event.suspendedBy(),
-                event.suspendedAt(),
-                event.suspendedUntil(),
-                null,
-                null,
-                null,
-                null);
+    /** Séquence du prochain événement : la version qu'il porte, quel que soit l'historique. */
+    private static long nextVersion() {
+        Long current = AggregateLifecycle.getVersion();
+        return current == null ? 0 : current + 1;
     }
 
-    @EventSourcingHandler
-    public void on(UserAccountDeletedEvent event) {
-        this.status = AccountStatus.DELETED;
-        this.email = "deleted-" + userId + "@invalid.local";
-        this.linkedSocialAccounts = new HashSet<>();
-        this.suspension = null;
-        this.premium = null;
-        this.birthDate = null;
-        this.lastLoginAt = null;
-    }
-
-    @EventSourcingHandler
-    public void on(UserEvent.UserPremiumGrantedEvent event) {
-        this.premium = new UserPremium(event.source(), event.premiumUntil(), event.grantedBy(), event.grantedAt());
-    }
-
-    @EventSourcingHandler
-    public void on(UserEvent.UserPremiumRevokedEvent event) {
-        this.premium = null;
-    }
-
-    @EventSourcingHandler
-    public void on(UserEvent.UserReinstatedEvent event) {
-        this.status = AccountStatus.ACTIVE;
-        if (this.suspension != null) {
-            this.suspension = this.suspension.reinstated(
-                    event.reinstatedAt(),
-                    event.reinstatedBy(),
-                    event.reason(),
-                    event.note());
-        }
+    private Instant suspendedUntil() {
+        return user.suspension() == null ? null : user.suspension().suspendedUntil();
     }
 
     private void validateProvider(String userId, SocialProvider provider) {
