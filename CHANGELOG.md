@@ -1,3 +1,13 @@
+## [0.3.0](https://github.com/joutio/joutio-identity/compare/v0.2.0...v0.3.0) (2026-12-09)
+
+### ⚠ BREAKING CHANGES
+
+* **identity:** model the account with value objects and jMolecules stereotypes
+
+### Code Refactoring
+
+* **identity:** model the account with value objects and jMolecules stereotypes ([26d7f34](https://github.com/joutio/joutio-identity/commit/26d7f3482f3b385065451b902efc2d9feb5ba5e2))
+
 ## [0.2.0](https://github.com/joutio/joutio-identity/compare/v0.1.0...v0.2.0) (2026-12-09)
 
 ### ⚠ BREAKING CHANGES
