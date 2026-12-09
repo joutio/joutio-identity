@@ -1,21 +1,15 @@
 package com.joutio.identity.domain.port.out;
 
-/**
- * Port sortant - réservation atomique d'un email pour un utilisateur.
- *
- * <p>Contrairement à la lecture de la projection {@code user_entry} (éventuellement cohérente),
- * cette réservation s'appuie sur une contrainte unique en base : deux inscriptions concurrentes
- * pour le même email ne peuvent pas aboutir (la seconde est rejetée).</p>
- */
+import com.joutio.identity.domain.identifier.UserIdentifier;
+import org.jmolecules.architecture.hexagonal.SecondaryPort;
+
+/** Réservation atomique d'un email (contrainte unique) : deux inscriptions concurrentes ne peuvent pas aboutir. */
+@SecondaryPort
 public interface EmailClaimPort {
 
-    /**
-     * Réserve l'email pour ce {@code userId}.
-     *
-     * @return {@code true} si la réservation a réussi (email libre), {@code false} s'il est déjà pris.
-     */
-    boolean claim(String email, String userId);
+    /** {@code true} si l'email était libre et est désormais réservé à {@code userId}. */
+    boolean claim(String email, UserIdentifier userId);
 
-    /** Libère la réservation si elle appartient encore à ce compte (idempotent). */
-    void release(String email, String userId);
+    /** Libère la réservation si elle appartient encore à ce compte ; sans effet sinon. */
+    void release(String email, UserIdentifier userId);
 }

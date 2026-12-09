@@ -1,19 +1,9 @@
 package com.joutio.identity.domain.query;
 
-import com.joutio.identity.domain.model.UserReportSort;
-import com.joutio.identity.domain.model.UserReportSummaryFilter;
-
+/** Requêtes des signalements. */
 public interface UserReportQuery {
 
-    /** File des joueurs signalés de la console → {@code AdminUserPage}. */
-    record GetReportedUserPageQuery(
-            UserReportSummaryFilter filter,
-            UserReportSort sort,
-            int page,
-            int size
-    ) {
-    }
-
-    record GetUserReportStatsQuery() {
+    /** Les compteurs de modération de la console ({@link UserReportStats}). */
+    record GetUserReportStatsQuery() implements UserReportQuery {
     }
 }

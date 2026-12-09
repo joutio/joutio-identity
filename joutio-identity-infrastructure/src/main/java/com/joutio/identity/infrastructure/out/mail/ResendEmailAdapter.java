@@ -1,5 +1,6 @@
 package com.joutio.identity.infrastructure.out.mail;
 
+import org.jmolecules.architecture.hexagonal.SecondaryAdapter;
 import com.joutio.identity.domain.model.UserSuspensionReason;
 import com.joutio.identity.domain.port.out.EmailSenderPort;
 import com.joutio.identity.infrastructure.properties.AppProperties;
@@ -25,6 +26,7 @@ import java.util.Map;
  * au lieu d'être envoyé : cela permet le développement local et les tests.</p>
  */
 @Component
+@SecondaryAdapter
 public class ResendEmailAdapter implements EmailSenderPort {
 
     private static final Logger logger = LoggerFactory.getLogger(ResendEmailAdapter.class);

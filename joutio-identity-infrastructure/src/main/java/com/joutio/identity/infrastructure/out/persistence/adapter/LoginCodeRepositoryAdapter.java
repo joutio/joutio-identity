@@ -2,55 +2,56 @@ package com.joutio.identity.infrastructure.out.persistence.adapter;
 
 import com.joutio.identity.domain.model.LoginCode;
 import com.joutio.identity.domain.port.out.LoginCodeRepositoryPort;
-import com.joutio.identity.infrastructure.out.persistence.entity.LoginCodeEntity;
+import com.joutio.identity.infrastructure.out.persistence.entity.LoginCodeJpaEntity;
 import com.joutio.identity.infrastructure.out.persistence.repository.LoginCodeJpaRepository;
+import org.jmolecules.architecture.hexagonal.SecondaryAdapter;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.Optional;
 
 @Component
+@SecondaryAdapter
 public class LoginCodeRepositoryAdapter implements LoginCodeRepositoryPort {
 
-    private final LoginCodeJpaRepository repository;
+    private final LoginCodeJpaRepository codes;
 
-    public LoginCodeRepositoryAdapter(LoginCodeJpaRepository repository) {
-        this.repository = repository;
+    public LoginCodeRepositoryAdapter(LoginCodeJpaRepository codes) {
+        this.codes = codes;
     }
 
     @Override
-    public void save(LoginCode loginCode) {
-        repository.save(toEntity(loginCode));
-    }
-
-    @Override
-    public Optional<LoginCode> findByEmail(String email) {
-        return repository.findById(email).map(LoginCodeRepositoryAdapter::toDomain);
-    }
-
-    @Override
-    public void deleteByEmail(String email) {
-        repository.deleteById(email);
-    }
-
-    private static LoginCodeEntity toEntity(LoginCode code) {
-        LoginCodeEntity entity = new LoginCodeEntity();
+    public void save(LoginCode code) {
+        LoginCodeJpaEntity entity = new LoginCodeJpaEntity();
         entity.setEmail(code.email());
         entity.setCodeHash(code.codeHash());
         entity.setAttempts(code.attempts());
         entity.setExpiresAt(code.expiresAt());
         entity.setCreatedAt(code.createdAt());
         entity.setConsumedAt(code.consumedAt());
-        return entity;
+        codes.save(entity);
     }
 
-    private static LoginCode toDomain(LoginCodeEntity entity) {
-        return new LoginCode(
+    @Override
+    public Optional<LoginCode> findByEmail(String email) {
+        return codes.findById(email).map(entity -> new LoginCode(
                 entity.getEmail(),
                 entity.getCodeHash(),
                 entity.getAttempts(),
                 entity.getExpiresAt(),
                 entity.getCreatedAt(),
-                entity.getConsumedAt()
-        );
+                entity.getConsumedAt()));
+    }
+
+    @Override
+    public void deleteByEmail(String email) {
+        codes.deleteById(email);
+    }
+
+    @Override
+    @Transactional
+    public void deleteByEmailCreatedBefore(String email, Instant cutoff) {
+        codes.deleteByEmailAndCreatedAtBefore(email, cutoff);
     }
 }

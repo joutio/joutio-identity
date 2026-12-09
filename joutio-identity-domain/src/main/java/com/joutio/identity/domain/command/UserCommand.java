@@ -1,134 +1,106 @@
 package com.joutio.identity.domain.command;
 
+import com.joutio.identity.domain.identifier.AccountDeletionIdentifier;
+import com.joutio.identity.domain.identifier.UserSuspensionIdentifier;
+import com.joutio.identity.domain.identifier.UserIdentifier;
+import com.joutio.identity.domain.identifier.UserPremiumIdentifier;
 import com.joutio.identity.domain.model.PremiumSource;
 import com.joutio.identity.domain.model.SocialProvider;
 import com.joutio.identity.domain.model.SuspensionReinstatementReason;
 import com.joutio.identity.domain.model.UserSuspensionReason;
 import org.axonframework.modelling.command.TargetAggregateIdentifier;
+import org.jspecify.annotations.Nullable;
 
 import java.time.Instant;
 import java.time.LocalDate;
 
-public interface UserCommand {
+/** Commandes du compte. L'appelant fournit les instants et les identifiants générés : l'agrégat reste déterministe. */
+public sealed interface UserCommand {
 
-    String userId();
+    UserIdentifier userId();
 
     /**
-     * Enregistre un utilisateur sans credential (passwordless / compte système).
-     * L'authentification se fait ensuite par code à usage unique (OTP) ou provider social.
+     * Inscription, sociale si {@code provider} est renseigné. L'unicité de l'email est réservée par l'appelant avant
+     * l'envoi ({@code EmailClaimPort}).
      */
     record RegisterUserCommand(
-            @TargetAggregateIdentifier String userId,
-            String email
-    ) implements UserCommand {
-    }
-
-    record RegisterUserWithSocialCommand(
-            @TargetAggregateIdentifier String userId,
+            @TargetAggregateIdentifier UserIdentifier userId,
             String email,
-            SocialProvider provider
+            @Nullable SocialProvider provider,
+            Instant registeredAt
     ) implements UserCommand {
     }
 
+    /** Liaison d'un provider social ; sans effet s'il est déjà lié. */
     record LinkSocialProviderCommand(
-            @TargetAggregateIdentifier String userId,
-            SocialProvider provider
+            @TargetAggregateIdentifier UserIdentifier userId,
+            SocialProvider provider,
+            Instant linkedAt
     ) implements UserCommand {
     }
 
-    /**
-     * Enregistre une connexion réussie d'un utilisateur existant.
-     */
-    record RecordUserLoginCommand(
-            @TargetAggregateIdentifier String userId
-    ) implements UserCommand {
-    }
-
-    /**
-     * Supprime définitivement le compte : l'identité est purgée (email libéré, providers
-     * détachés), le statut passe à {@code DELETED} et un événement transverse est publié pour
-     * que chaque service supprime ou anonymise ses projections.
-     */
+    /** Suppression définitive ; sans effet sur un compte déjà supprimé. */
     record DeleteAccountCommand(
-            @TargetAggregateIdentifier String userId,
-            String deletionId,
+            @TargetAggregateIdentifier UserIdentifier userId,
+            AccountDeletionIdentifier deletionId,
             Instant deletedAt
     ) implements UserCommand {
     }
 
-    /**
-     * Suspend un compte. {@code suspendedUntil} nul = suspension définitive.
-     *
-     * <p>La décision (motif, durée, acteur) est préparée par l'appelant : l'agrégat ne fait
-     * aucun I/O et se contente de valider les invariants.</p>
-     */
+    /** Suspension décidée par l'administration. {@code suspendedUntil} nul = suspension définitive. */
     record SuspendUserCommand(
-            @TargetAggregateIdentifier String userId,
+            @TargetAggregateIdentifier UserIdentifier userId,
+            UserSuspensionIdentifier suspensionId,
             UserSuspensionReason reason,
-            String note,
-            String requestedBy,
-            Instant suspendedUntil,
+            @Nullable String note,
+            UserIdentifier requestedBy,
+            @Nullable Instant suspendedUntil,
             Instant suspendedAt
     ) implements UserCommand {
     }
 
-    /**
-     * Réintègre un compte suspendu. Idempotent : sans effet si le compte est déjà actif.
-     */
+    /** Réintégration ; sans effet si le compte n'est pas suspendu. */
     record ReinstateUserCommand(
-            @TargetAggregateIdentifier String userId,
+            @TargetAggregateIdentifier UserIdentifier userId,
             SuspensionReinstatementReason reason,
-            String note,
-            String requestedBy,
+            @Nullable String note,
+            UserIdentifier requestedBy,
             Instant reinstatedAt
     ) implements UserCommand {
     }
 
-    /**
-     * Accorde (ou remplace) le droit Premium. {@code premiumUntil} nul = sans échéance.
-     *
-     * <p>Émise par un administrateur (source {@code MANUAL}) puis, à l'ouverture des paiements,
-     * par la traduction des événements d'abonnement de {@code joutio-billing}. Idempotente :
-     * un droit identique déjà actif n'émet rien.</p>
-     */
+    /** Accorde ou remplace le droit Premium. {@code premiumUntil} nul = sans échéance ; un droit identique actif n'émet rien. */
     record GrantPremiumCommand(
-            @TargetAggregateIdentifier String userId,
+            @TargetAggregateIdentifier UserIdentifier userId,
+            UserPremiumIdentifier premiumId,
             PremiumSource source,
-            Instant premiumUntil,
-            String requestedBy,
+            @Nullable Instant premiumUntil,
+            UserIdentifier requestedBy,
             Instant grantedAt
     ) implements UserCommand {
     }
 
-    /**
-     * Retire le droit Premium. Idempotente : sans effet si aucun droit n'est actif.
-     */
+    /** Retire le droit Premium ; sans effet si aucun droit n'est actif. */
     record RevokePremiumCommand(
-            @TargetAggregateIdentifier String userId,
-            String note,
-            String requestedBy,
+            @TargetAggregateIdentifier UserIdentifier userId,
+            @Nullable String note,
+            UserIdentifier requestedBy,
             Instant revokedAt
     ) implements UserCommand {
     }
 
-    /**
-     * Renseigne ou corrige la date de naissance (privée). Refusée sous {@code BirthDateRules.MIN_AGE} ans.
-     * Idempotente : une date identique n'émet rien. {@code requestedAt} fixe le jour de référence du calcul d'âge.
-     */
-    record SetBirthDateCommand(
-            @TargetAggregateIdentifier String userId,
+    /** Date de naissance ; {@code requestedAt} fixe le jour de référence du calcul d'âge. Une date identique n'émet rien. */
+    record UpdateBirthDateCommand(
+            @TargetAggregateIdentifier UserIdentifier userId,
             LocalDate birthDate,
-            String requestedBy,
+            UserIdentifier requestedBy,
             Instant requestedAt
     ) implements UserCommand {
     }
 
-    /**
-     * Acceptation explicite d'une version des CGU (2026-11-15, preuve de consentement). Idempotente : la version déjà
-     * acceptée n'émet rien.
-     */
+    /** Acceptation d'une version des CGU ; la version déjà acceptée n'émet rien. */
     record AcceptTermsCommand(
-            @TargetAggregateIdentifier String userId,
+            @TargetAggregateIdentifier UserIdentifier userId,
             String version,
             Instant requestedAt
     ) implements UserCommand {

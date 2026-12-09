@@ -2,7 +2,7 @@ package com.joutio.identity.infrastructure.in.web;
 
 import com.joutio.identity.application.service.SocialUserService;
 import com.joutio.identity.domain.model.SocialProvider;
-import com.joutio.identity.domain.model.User;
+import com.joutio.identity.domain.query.User;
 import com.joutio.identity.domain.port.in.PasswordlessAuthUseCase;
 import com.joutio.identity.infrastructure.properties.AppProperties;
 import com.joutio.identity.infrastructure.security.AuthorizationRevocationService;
@@ -87,7 +87,7 @@ public class MobileAuthController {
         PasswordlessAuthUseCase.AuthenticatedUser user =
                 passwordlessAuthUseCase.verifyCode(request.email(), request.code());
         logger.info("Mobile session established via login code: userId={}", user.userId());
-        return tokenResponse(user.userId(), user.email());
+        return tokenResponse(user.userId().value(), user.email());
     }
 
     /**
@@ -100,7 +100,7 @@ public class MobileAuthController {
                 googleIdTokenVerifier.verify(request.idToken());
         User user = socialUserService.resolveOrCreate(identity.email(), SocialProvider.GOOGLE);
         logger.info("Mobile session established via Google: userId={}", user.userId());
-        return tokenResponse(user.userId(), user.email());
+        return tokenResponse(user.userId().value(), user.email());
     }
 
     /**
@@ -117,7 +117,7 @@ public class MobileAuthController {
                 : facebookAccessTokenVerifier.verify(request.accessToken());
         User user = socialUserService.resolveOrCreate(identity.email(), SocialProvider.FACEBOOK);
         logger.info("Mobile session established via Facebook: userId={}", user.userId());
-        return tokenResponse(user.userId(), user.email());
+        return tokenResponse(user.userId().value(), user.email());
     }
 
     /**

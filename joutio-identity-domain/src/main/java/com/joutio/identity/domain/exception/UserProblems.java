@@ -1,66 +1,153 @@
 package com.joutio.identity.domain.exception;
 
+import com.joutio.identity.domain.identifier.UserIdentifier;
+import com.joutio.identity.domain.model.BirthDateRules;
+import com.joutio.identity.domain.model.UserSuspensionReason;
+import com.joutio.identity.domain.query.User;
+import com.joutio.identity.domain.query.UserSuspension;
 import com.joutio.microservice.core.domain.exception.ProblemCategory;
+import org.jspecify.annotations.Nullable;
 
+import java.time.Instant;
 import java.util.Map;
 
-
+/** Problèmes du compte : authentification, inscription, date de naissance, CGU, Premium, suspension. */
 public interface UserProblems {
 
+    String UNKNOWN_USER = "UNKNOWN";
+
     class UserNotFoundProblem extends UserProblem {
-        public UserNotFoundProblem(String userId) {
-            super(userId, "urn:joutio:user:notFound",
-                    ProblemCategory.BUSINESS_RESOURCE_MISSING,
-                    "User not found",
-                    "The user " + userId + " was not found", null);
+        public UserNotFoundProblem(UserIdentifier userId) {
+            super(userId.value(), "urn:joutio:user:notFound", ProblemCategory.BUSINESS_RESOURCE_MISSING,
+                    "User not found", "The user " + userId + " was not found");
         }
     }
 
-    class InvalidLoginCodeProblem extends UserProblem {
-        public InvalidLoginCodeProblem(String email) {
-            super("UNKNOWN", "urn:joutio:auth:invalidLoginCode", "Invalid login code",
-                    "The login code is invalid, expired or already used",
-                    Map.of("email", email));
-        }
-    }
-
-    class InvalidAccountDeletionCodeProblem extends UserProblem {
-        public InvalidAccountDeletionCodeProblem(String email) {
-            super("UNKNOWN", "urn:joutio:account:invalidDeletionCode", "Invalid deletion code",
-                    "The account deletion code is invalid, expired or already used",
-                    Map.of("email", email));
+    class UserAlreadyExistsProblem extends UserProblem {
+        public UserAlreadyExistsProblem(UserIdentifier userId, String email) {
+            super(userId.value(), "urn:joutio:user:alreadyExists", ProblemCategory.BUSINESS_INVALID_COMMAND,
+                    "User already exists", "A user with email " + email + " already exists");
         }
     }
 
     class InvalidEmailFormatProblem extends UserProblem {
-        public InvalidEmailFormatProblem(String userId, String email) {
-            super(userId, "urn:joutio:user:invalidEmailFormat", "Invalid email format",
-                    "The email " + email + " has an invalid format",
-                    Map.of("email", email));
-        }
-    }
-
-    class SocialProviderMissingProblem extends UserProblem {
-        public SocialProviderMissingProblem(String userId) {
-            super(userId, "urn:joutio:user:missingSocialProvider",
-                    "Missing social provider",
-                    "Provider information is required for social registration");
+        public InvalidEmailFormatProblem(String userId, @Nullable String email) {
+            super(userId, "urn:joutio:user:invalidEmailFormat", ProblemCategory.VALIDATION,
+                    "Invalid email format", "The email " + email + " has an invalid format");
         }
     }
 
     /** Le fournisseur social n'a transmis aucun email : le compte Joutio ne peut pas être résolu. */
     class SocialEmailMissingProblem extends UserProblem {
         public SocialEmailMissingProblem() {
-            super("UNKNOWN", "urn:joutio:user:missingSocialEmail",
-                    "Missing social email",
-                    "An email is required for social login");
+            super(UNKNOWN_USER, "urn:joutio:user:missingSocialEmail", ProblemCategory.VALIDATION,
+                    "Missing social email", "An email is required for social login");
         }
     }
 
-    class UserAlreadyExistsProblem extends UserProblem {
-        public UserAlreadyExistsProblem(String userId, String email) {
-            super(userId, "urn:joutio:user:alreadyExists", "User already exists",
-                    "A user with email " + email + " already exists");
+    class InvalidLoginCodeProblem extends UserProblem {
+        public InvalidLoginCodeProblem(String email) {
+            super(UNKNOWN_USER, "urn:joutio:auth:invalidLoginCode", ProblemCategory.BUSINESS_INVALID_COMMAND,
+                    "Invalid login code", "The login code is invalid, expired or already used",
+                    Map.of("email", email));
+        }
+    }
+
+    class InvalidAccountDeletionCodeProblem extends UserProblem {
+        public InvalidAccountDeletionCodeProblem(String email) {
+            super(UNKNOWN_USER, "urn:joutio:account:invalidDeletionCode", ProblemCategory.BUSINESS_INVALID_COMMAND,
+                    "Invalid deletion code", "The account deletion code is invalid, expired or already used",
+                    Map.of("email", email));
+        }
+    }
+
+    /** Le compte système (bot, admin) ne se suspend, ne se supprime ni ne se modifie. */
+    class SystemAccountProtectedProblem extends UserProblem {
+        public SystemAccountProtectedProblem(UserIdentifier userId) {
+            super(userId.value(), "urn:joutio:identity:systemAccountProtected", ProblemCategory.PERMISSION,
+                    "Protected account", "The system account cannot be changed this way");
+        }
+    }
+
+    /** Le compte est supprimé : plus rien ne s'y applique. */
+    class UserDeletedProblem extends UserProblem {
+        public UserDeletedProblem(UserIdentifier userId) {
+            super(userId.value(), "urn:joutio:identity:userDeleted", ProblemCategory.BUSINESS_INVALID_COMMAND,
+                    "User deleted", "The account is deleted");
+        }
+    }
+
+    class InvalidBirthDateProblem extends UserProblem {
+        public InvalidBirthDateProblem(UserIdentifier userId, String detail) {
+            super(userId.value(), "urn:joutio:identity:invalidBirthDate", ProblemCategory.VALIDATION,
+                    "Invalid birth date", detail);
+        }
+    }
+
+    class UnderageProblem extends UserProblem {
+        public UnderageProblem(UserIdentifier userId) {
+            super(userId.value(), "urn:joutio:identity:underage", ProblemCategory.BUSINESS_INVALID_COMMAND,
+                    "Underage", "Joutio is restricted to players aged " + BirthDateRules.MIN_AGE + " and over",
+                    Map.of("minAge", BirthDateRules.MIN_AGE));
+        }
+    }
+
+    /** Version des CGU vide ou de plus de {@code TermsRules.MAX_VERSION_LENGTH} caractères. */
+    class InvalidTermsVersionProblem extends UserProblem {
+        public InvalidTermsVersionProblem(UserIdentifier userId) {
+            super(userId.value(), "urn:joutio:identity:invalidTermsVersion", ProblemCategory.VALIDATION,
+                    "Invalid terms version", "The terms version is empty or too long");
+        }
+    }
+
+    class InvalidPremiumGrantProblem extends UserProblem {
+        public InvalidPremiumGrantProblem(UserIdentifier userId, String detail) {
+            super(userId.value(), "urn:joutio:identity:invalidPremiumGrant", ProblemCategory.VALIDATION,
+                    "Invalid premium grant", detail);
+        }
+    }
+
+    class InvalidSuspensionProblem extends UserProblem {
+        public InvalidSuspensionProblem(UserIdentifier userId, String detail) {
+            super(userId.value(), "urn:joutio:identity:invalidSuspension", ProblemCategory.VALIDATION,
+                    "Invalid suspension", detail);
+        }
+    }
+
+    class AlreadySuspendedProblem extends UserProblem {
+        public AlreadySuspendedProblem(UserIdentifier userId) {
+            super(userId.value(), "urn:joutio:identity:accountAlreadySuspended",
+                    ProblemCategory.BUSINESS_INVALID_COMMAND, "Account already suspended",
+                    "The account is already suspended");
+        }
+    }
+
+    class PremiumAlreadyActiveProblem extends UserProblem {
+        public PremiumAlreadyActiveProblem(UserIdentifier userId) {
+            super(userId.value(), "urn:joutio:identity:premiumAlreadyActive",
+                    ProblemCategory.BUSINESS_INVALID_COMMAND, "Premium already active",
+                    "A premium right is already active: revoke it before granting another one");
+        }
+    }
+
+    /** Authentification refusée à un compte suspendu ; {@code reason} : code du motif, jamais la note interne. */
+    class AccountSuspendedProblem extends UserProblem {
+        public AccountSuspendedProblem(UserIdentifier userId,
+                                       @Nullable Instant suspendedUntil,
+                                       @Nullable UserSuspensionReason reason) {
+            super(userId.value(), "urn:joutio:identity:accountSuspended", ProblemCategory.PERMISSION,
+                    "Account suspended", "The account is suspended and cannot authenticate",
+                    Map.of("suspendedUntil", suspendedUntil == null ? "" : suspendedUntil.toString(),
+                            "reason", reason == null ? "" : reason.name()));
+        }
+
+        /** Le refus du compte {@code user}, avec l'échéance et le motif de sa suspension. */
+        public static AccountSuspendedProblem of(User user) {
+            UserSuspension suspension = user.currentSuspension();
+            if (suspension == null) {
+                return new AccountSuspendedProblem(user.userId(), null, null);
+            }
+            return new AccountSuspendedProblem(user.userId(), suspension.suspendedUntil(), suspension.reason());
         }
     }
 }

@@ -1,28 +1,27 @@
 package com.joutio.identity.application.service;
 
 import com.joutio.identity.domain.exception.UserProblems;
+import com.joutio.identity.domain.model.AccountDeletionCode;
 import com.joutio.identity.domain.model.AccountStatus;
 import com.joutio.identity.domain.model.LoginCodeRules;
-import com.joutio.identity.domain.model.User;
+import com.joutio.identity.domain.port.out.AccountDeletionCodeRepositoryPort;
 import com.joutio.identity.domain.port.out.EmailSenderPort;
 import com.joutio.identity.domain.port.out.UserRepositoryPort;
+import com.joutio.identity.domain.query.User;
 import com.joutio.microservice.core.domain.constant.JoutioConstants;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.security.SecureRandom;
-import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.Locale;
 import java.util.Optional;
 
 /**
- * Codes OTP dédiés à la confirmation d'une suppression de compte. Table et TTL séparés des
- * codes de connexion : un code de suppression ne peut jamais ouvrir une session.
+ * Codes OTP qui confirment la suppression d'un compte. Séparés des codes de connexion : un code de suppression
+ * n'ouvre jamais de session.
  */
 @Service
 public class AccountDeletionCodeService {
@@ -30,118 +29,75 @@ public class AccountDeletionCodeService {
     private static final Logger logger = LoggerFactory.getLogger(AccountDeletionCodeService.class);
     private static final SecureRandom RANDOM = new SecureRandom();
 
-    private final JdbcTemplate jdbcTemplate;
+    private final AccountDeletionCodeRepositoryPort codes;
     private final PasswordEncoder passwordEncoder;
     private final EmailSenderPort emailSender;
-    private final UserRepositoryPort userRepository;
+    private final UserRepositoryPort users;
 
-    public AccountDeletionCodeService(JdbcTemplate jdbcTemplate,
+    public AccountDeletionCodeService(AccountDeletionCodeRepositoryPort codes,
                                       PasswordEncoder passwordEncoder,
                                       EmailSenderPort emailSender,
-                                      UserRepositoryPort userRepository) {
-        this.jdbcTemplate = jdbcTemplate;
+                                      UserRepositoryPort users) {
+        this.codes = codes;
         this.passwordEncoder = passwordEncoder;
         this.emailSender = emailSender;
-        this.userRepository = userRepository;
+        this.users = users;
     }
 
-    /** Demande un code ; reste silencieux si le compte n'existe pas ou n'est pas actif. */
-    @Transactional
+    /** Envoie un code ; reste silencieux si le compte n'existe pas, n'est pas actif ou vient d'en recevoir un. */
     public void requestCode(String email) {
-        String normalized = normalize(email);
-        if (normalized == null || JoutioConstants.SYSTEM_USER_EMAIL.equalsIgnoreCase(normalized)) {
+        Optional<String> normalized = normalize(email);
+        if (normalized.isEmpty() || JoutioConstants.SYSTEM_USER_EMAIL.equalsIgnoreCase(normalized.get())) {
             return;
         }
-        Optional<User> user = userRepository.findByEmail(normalized);
+        Optional<User> user = users.findByEmail(normalized.get());
         if (user.isEmpty() || user.get().status() != AccountStatus.ACTIVE) {
             return;
         }
-
         Instant now = Instant.now();
-        Integer recent = jdbcTemplate.query(
-                "SELECT 1 FROM account_deletion_code "
-                        + "WHERE email = ? AND user_id = ? AND created_at > ? LIMIT 1",
-                rs -> rs.next() ? 1 : null,
-                normalized,
-                user.get().userId(),
-                Timestamp.from(now.minus(LoginCodeRules.RESEND_COOLDOWN)));
-        if (recent != null) {
+        Optional<AccountDeletionCode> existing = codes.findByEmail(normalized.get());
+        if (existing.isPresent() && existing.get().isRecent(now)) {
             logger.info("Account deletion code requested too soon - ignored");
             return;
         }
 
-        String code = generateCode();
-        jdbcTemplate.update("""
-                INSERT INTO account_deletion_code
-                    (email, user_id, code_hash, attempts, expires_at, created_at, consumed_at)
-                VALUES (?, ?, ?, 0, ?, ?, NULL)
-                ON CONFLICT (email) DO UPDATE SET
-                    user_id = EXCLUDED.user_id,
-                    code_hash = EXCLUDED.code_hash,
-                    attempts = 0,
-                    expires_at = EXCLUDED.expires_at,
-                    created_at = EXCLUDED.created_at,
-                    consumed_at = NULL
-                """,
-                normalized,
+        String code = String.format(Locale.ROOT, "%06d", RANDOM.nextInt(1_000_000));
+        codes.save(new AccountDeletionCode(
+                normalized.get(),
                 user.get().userId(),
                 passwordEncoder.encode(code),
-                Timestamp.from(now.plus(LoginCodeRules.TTL)),
-                Timestamp.from(now));
-
+                0,
+                now.plus(LoginCodeRules.TTL),
+                now,
+                null));
         try {
-            emailSender.sendAccountDeletionCode(normalized, code, LoginCodeRules.TTL);
+            emailSender.sendAccountDeletionCode(normalized.get(), code, LoginCodeRules.TTL);
         } catch (RuntimeException exception) {
-            jdbcTemplate.update(
-                    "DELETE FROM account_deletion_code WHERE email = ? AND user_id = ?",
-                    normalized, user.get().userId());
+            codes.deleteByEmail(normalized.get());
             logger.error("Failed to send account deletion code", exception);
         }
     }
 
     /** Vérifie et consomme le code. Toute erreur est volontairement générique. */
-    @Transactional
     public void verifyCode(String email, String code) {
-        String normalized = normalize(email);
+        String normalized = normalize(email).orElse("");
         Instant now = Instant.now();
-        CodeRow row = jdbcTemplate.query("""
-                        SELECT code_hash, attempts, expires_at, consumed_at
-                        FROM account_deletion_code WHERE email = ?
-                        """,
-                rs -> rs.next() ? new CodeRow(
-                        rs.getString("code_hash"),
-                        rs.getInt("attempts"),
-                        rs.getTimestamp("expires_at").toInstant(),
-                        rs.getTimestamp("consumed_at") == null ? null : rs.getTimestamp("consumed_at").toInstant())
-                        : null,
-                normalized);
-
-        if (row == null || row.consumedAt() != null || !row.expiresAt().isAfter(now)
-                || row.attempts() >= LoginCodeRules.MAX_ATTEMPTS
-                || code == null || !passwordEncoder.matches(code, row.codeHash())) {
-            if (row != null && row.attempts() < LoginCodeRules.MAX_ATTEMPTS) {
-                jdbcTemplate.update(
-                        "UPDATE account_deletion_code SET attempts = attempts + 1 WHERE email = ?",
-                        normalized);
-            }
+        AccountDeletionCode stored = codes.findByEmail(normalized)
+                .orElseThrow(() -> new UserProblems.InvalidAccountDeletionCodeProblem(normalized));
+        if (!stored.isActive(now) || !stored.hasAttemptsLeft()) {
             throw new UserProblems.InvalidAccountDeletionCodeProblem(normalized);
         }
-
-        jdbcTemplate.update(
-                "UPDATE account_deletion_code SET consumed_at = ? WHERE email = ?",
-                Timestamp.from(now), normalized);
+        if (code == null || !passwordEncoder.matches(code, stored.codeHash())) {
+            codes.save(stored.withFailedAttempt());
+            throw new UserProblems.InvalidAccountDeletionCodeProblem(normalized);
+        }
+        codes.save(stored.consume(now));
     }
 
-    private static String generateCode() {
-        return String.format(Locale.ROOT, "%06d", RANDOM.nextInt(1_000_000));
-    }
-
-    private static String normalize(String email) {
-        if (email == null) return null;
-        String normalized = email.trim().toLowerCase(Locale.ROOT);
-        return normalized.isEmpty() ? null : normalized;
-    }
-
-    private record CodeRow(String codeHash, int attempts, Instant expiresAt, Instant consumedAt) {
+    private static Optional<String> normalize(String email) {
+        if (email == null || email.isBlank()) {
+            return Optional.empty();
+        }
+        return Optional.of(email.trim().toLowerCase(Locale.ROOT));
     }
 }

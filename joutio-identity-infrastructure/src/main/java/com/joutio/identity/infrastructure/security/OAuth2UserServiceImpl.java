@@ -1,9 +1,9 @@
 package com.joutio.identity.infrastructure.security;
 
 import com.joutio.identity.application.service.SocialUserService;
-import com.joutio.identity.domain.exception.UserReportProblems;
+import com.joutio.identity.domain.exception.UserProblems;
 import com.joutio.identity.domain.model.SocialProvider;
-import com.joutio.identity.domain.model.User;
+import com.joutio.identity.domain.query.User;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.oauth2.client.oidc.userinfo.OidcUserRequest;
@@ -58,8 +58,8 @@ public class OAuth2UserServiceImpl extends OidcUserService {
 
         try {
             User user = socialUserService.resolveOrCreate(email, socialProvider);
-            return principal(user.userId(), user.email(), oidcUser, attributes);
-        } catch (UserReportProblems.AccountSuspendedProblem exception) {
+            return principal(user.userId().value(), user.email(), oidcUser, attributes);
+        } catch (UserProblems.AccountSuspendedProblem exception) {
             Object userId = exception.getContext() == null ? null : exception.getContext().get("userId");
             logger.warn("OAuth2 login refused for suspended user: userId={}", userId);
             throw new OAuth2AuthenticationException(new OAuth2Error(

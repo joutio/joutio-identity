@@ -1,7 +1,6 @@
 package com.joutio.identity.infrastructure.in.web;
 
 import com.joutio.identity.domain.exception.UserProblems;
-import com.joutio.identity.domain.exception.UserReportProblems;
 import com.joutio.identity.infrastructure.security.FacebookAuthProblems;
 import com.joutio.identity.infrastructure.security.GoogleAuthProblems;
 import org.springframework.http.HttpStatus;
@@ -46,8 +45,8 @@ public class AuthExceptionHandler {
         return ResponseEntity.badRequest().body(problem);
     }
 
-    @ExceptionHandler(UserReportProblems.AccountSuspendedProblem.class)
-    public ResponseEntity<ProblemDetail> handleAccountSuspended(UserReportProblems.AccountSuspendedProblem exception) {
+    @ExceptionHandler(UserProblems.AccountSuspendedProblem.class)
+    public ResponseEntity<ProblemDetail> handleAccountSuspended(UserProblems.AccountSuspendedProblem exception) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(
                 HttpStatus.FORBIDDEN,
                 "Ce compte est suspendu. Le motif et l'échéance sont indiqués dans la réponse et dans l'email reçu."

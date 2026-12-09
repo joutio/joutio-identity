@@ -36,9 +36,9 @@ public class WebSessionService {
         }
 
         UserPrincipal principal = new UserPrincipal(
-                user.userId(),
+                user.userId().value(),
                 user.email(),
-                roles.forUser(user.userId(), user.email())
+                roles.forUser(user.userId().value(), user.email())
         );
         Authentication authentication = UsernamePasswordAuthenticationToken.authenticated(
                 principal, null, principal.getAuthorities());

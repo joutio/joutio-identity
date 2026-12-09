@@ -1,13 +1,15 @@
 package com.joutio.identity.domain.aggregate;
 
-import com.joutio.axon.test.JoutioAxonMatchers;
 import com.joutio.identity.domain.command.UserReportCommand;
 import com.joutio.identity.domain.event.UserReportEvent;
+import com.joutio.identity.domain.exception.UserReportProblems;
+import com.joutio.identity.domain.identifier.UserIdentifier;
+import com.joutio.identity.domain.identifier.UserReportIdentifier;
+import com.joutio.identity.domain.identifier.UserReportThreadIdentifier;
 import com.joutio.identity.domain.model.UserReportContext;
 import com.joutio.identity.domain.model.UserReportReason;
 import com.joutio.identity.domain.model.UserReportResolution;
 import com.joutio.identity.domain.model.UserReportResult;
-import com.joutio.identity.domain.model.UserReportRules;
 import com.joutio.identity.domain.model.UserReportSnapshot;
 import com.joutio.identity.domain.model.UserReportStatus;
 import org.axonframework.test.aggregate.AggregateTestFixture;
@@ -18,99 +20,82 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class UserReportThreadAggregateTest {
 
-    private static final String TARGET = "target-1";
-    private static final String REPORTER = "reporter-1";
-    private static final String THREAD = UserReportRules.threadId(TARGET, REPORTER);
+    private static final UserIdentifier TARGET = new UserIdentifier("target-1");
+    private static final UserIdentifier REPORTER = new UserIdentifier("reporter-1");
+    private static final UserIdentifier ADMIN = new UserIdentifier("admin-1");
+    private static final UserReportThreadIdentifier THREAD = UserReportThreadIdentifier.between(TARGET, REPORTER);
+    private static final UserReportIdentifier REPORT_1 = new UserReportIdentifier("report-1");
+    private static final UserReportIdentifier REPORT_2 = new UserReportIdentifier("report-2");
+    private static final UserReportSnapshot SNAPSHOT = new UserReportSnapshot("Target", "{}");
     private static final Instant NOW = Instant.parse("2026-01-01T00:00:00Z");
 
     private final AggregateTestFixture<UserReportThreadAggregate> fixture =
             new AggregateTestFixture<>(UserReportThreadAggregate.class);
 
     @Test
-    void report_createsAnOpenReport() {
+    void report_opensAReport() {
         fixture.givenNoPriorActivity()
-                .when(reportCommand())
-                .expectEventsMatching(JoutioAxonMatchers.singlePayloadMatching(
-                        UserReportEvent.UserReportedEvent.class,
-                        e -> {
-                            UserReportEvent.UserReportedEvent reported =
-                                    (UserReportEvent.UserReportedEvent) e;
-                            return THREAD.equals(reported.threadId())
-                                    && TARGET.equals(reported.targetUserId())
-                                    && REPORTER.equals(reported.reporterId())
-                                    && reported.snapshot().pseudonym().equals("Target");
-                        }))
-                .expectResultMessagePayloadMatching(
-                        org.hamcrest.Matchers.instanceOf(UserReportResult.class));
+                .when(report(REPORT_1, REPORTER))
+                .expectEvents(reported(REPORT_1))
+                .expectResultMessagePayload(new UserReportResult(REPORT_1, true));
     }
 
     @Test
-    void report_isIdempotentWhileAnOpenReportExists() {
-        fixture.given(reported("report-1"))
-                .when(reportCommand())
-                .expectResultMessagePayload(new UserReportResult("report-1", false))
-                .expectNoEvents();
+    void report_whileOneIsOpen_returnsTheOpenOne() {
+        fixture.given(reported(REPORT_1))
+                .when(report(REPORT_2, REPORTER))
+                .expectNoEvents()
+                .expectResultMessagePayload(new UserReportResult(REPORT_1, false));
     }
 
     @Test
     void resolve_closesTheReport() {
-        fixture.given(reported("report-1"))
-                .when(new UserReportCommand.ResolveUserReportCommand(
-                        THREAD, "report-1", UserReportResolution.RESOLVED,
-                        "admin-1", "ok", NOW.plusSeconds(10)))
-                .expectEvents(new UserReportEvent.UserReportReviewedEvent(
-                        THREAD, "report-1", UserReportStatus.RESOLVED,
-                        "admin-1", "ok", NOW.plusSeconds(10)));
+        fixture.given(reported(REPORT_1))
+                .when(new UserReportCommand.ResolveUserReportCommand(THREAD, REPORT_1, UserReportResolution.DISMISSED,
+                        ADMIN, null, NOW))
+                .expectEvents(new UserReportEvent.UserReportReviewedEvent(THREAD, REPORT_1, TARGET,
+                        UserReportStatus.DISMISSED, ADMIN, null, NOW));
+    }
+
+    @Test
+    void resolve_anUnknownReport_isRejected() {
+        fixture.given(reported(REPORT_1))
+                .when(new UserReportCommand.ResolveUserReportCommand(THREAD, REPORT_2, UserReportResolution.RESOLVED,
+                        ADMIN, null, NOW))
+                .expectException(UserReportProblems.UserReportNotFoundProblem.class);
     }
 
     @Test
     void report_afterResolution_opensANewReport() {
-        fixture.given(
-                        reported("report-1"),
-                        new UserReportEvent.UserReportReviewedEvent(
-                                THREAD, "report-1", UserReportStatus.RESOLVED,
-                                "admin-1", null, NOW.plusSeconds(5)))
-                .when(reportCommand())
-                .expectEventsMatching(JoutioAxonMatchers.singlePayloadMatching(
-                        UserReportEvent.UserReportedEvent.class,
-                        e -> !"report-1".equals(
-                                ((UserReportEvent.UserReportedEvent) e).reportId())))
-                .expectResultMessagePayloadMatching(
-                        org.hamcrest.Matchers.instanceOf(UserReportResult.class));
-    }
-
-    @Test
-    void threadId_isStableAndPlayerScoped() {
-        assertEquals(
-                UserReportRules.threadId("t", "u1"),
-                UserReportRules.threadId("t", "u1"));
-        assertNotEquals(
-                UserReportRules.threadId("t", "u1"),
-                UserReportRules.threadId("t", "u2"));
+        fixture.given(reported(REPORT_1), new UserReportEvent.UserReportReviewedEvent(THREAD, REPORT_1, TARGET,
+                        UserReportStatus.RESOLVED, ADMIN, null, NOW))
+                .when(report(REPORT_2, REPORTER))
+                .expectEvents(reported(REPORT_2));
     }
 
     @Test
     void report_self_isRejected() {
-        assertTrue(UserReportRules.selfReportViolation("u1", "u1").isPresent());
+        fixture.givenNoPriorActivity()
+                .when(report(REPORT_1, TARGET))
+                .expectException(UserReportProblems.InvalidUserReportProblem.class);
     }
 
-    private static UserReportEvent.UserReportedEvent reported(String reportId) {
-        return new UserReportEvent.UserReportedEvent(
-                THREAD, reportId, TARGET, REPORTER,
-                Set.of(UserReportReason.HARASSMENT), "comment",
-                UserReportContext.PROFILE, null,
-                new UserReportSnapshot("Target", null), NOW);
+    @Test
+    void threadId_isStableAndOriented() {
+        assertEquals(THREAD, UserReportThreadIdentifier.between(TARGET, REPORTER));
+        assertNotEquals(THREAD, UserReportThreadIdentifier.between(REPORTER, TARGET));
     }
 
-    private static UserReportCommand.ReportUserCommand reportCommand() {
-        return new UserReportCommand.ReportUserCommand(
-                THREAD, TARGET, REPORTER,
-                Set.of(UserReportReason.HARASSMENT), "comment",
-                UserReportContext.PROFILE, null,
-                new UserReportSnapshot("Target", null), NOW);
+    private static UserReportCommand.ReportUserCommand report(UserReportIdentifier reportId, UserIdentifier reporter) {
+        return new UserReportCommand.ReportUserCommand(THREAD, reportId, TARGET, reporter,
+                Set.of(UserReportReason.SPAM), null, UserReportContext.PROFILE, null, SNAPSHOT, NOW);
+    }
+
+    private static UserReportEvent.UserReportedEvent reported(UserReportIdentifier reportId) {
+        return new UserReportEvent.UserReportedEvent(THREAD, reportId, TARGET, REPORTER,
+                Set.of(UserReportReason.SPAM), null, UserReportContext.PROFILE, null, SNAPSHOT, NOW);
     }
 }

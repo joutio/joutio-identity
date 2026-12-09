@@ -1,37 +1,47 @@
 package com.joutio.identity.domain.event;
 
+import com.joutio.identity.domain.identifier.GameIdentifier;
+import com.joutio.identity.domain.identifier.UserIdentifier;
+import com.joutio.identity.domain.identifier.UserReportIdentifier;
+import com.joutio.identity.domain.identifier.UserReportThreadIdentifier;
 import com.joutio.identity.domain.model.UserReportContext;
 import com.joutio.identity.domain.model.UserReportReason;
 import com.joutio.identity.domain.model.UserReportSnapshot;
 import com.joutio.identity.domain.model.UserReportStatus;
+import org.jmolecules.event.types.DomainEvent;
+import org.jspecify.annotations.Nullable;
 
 import java.time.Instant;
 import java.util.Set;
 
-public interface UserReportEvent {
+/** Les faits d'un fil de signalements ({@code UserReportThreadAggregate}). */
+public sealed interface UserReportEvent extends DomainEvent {
 
-    String threadId();
+    UserReportThreadIdentifier threadId();
 
+    /** Un joueur en signale un autre. {@code gameId} : la partie, pour un signalement déposé en jeu. */
     record UserReportedEvent(
-            String threadId,
-            String reportId,
-            String targetUserId,
-            String reporterId,
+            UserReportThreadIdentifier threadId,
+            UserReportIdentifier reportId,
+            UserIdentifier targetUserId,
+            UserIdentifier reporterId,
             Set<UserReportReason> reasons,
-            String comment,
+            @Nullable String comment,
             UserReportContext context,
-            String gameId,
+            @Nullable GameIdentifier gameId,
             UserReportSnapshot snapshot,
             Instant reportedAt
     ) implements UserReportEvent {
     }
 
+    /** L'administration a tranché le signalement ({@code RESOLVED} ou {@code DISMISSED}). */
     record UserReportReviewedEvent(
-            String threadId,
-            String reportId,
+            UserReportThreadIdentifier threadId,
+            UserReportIdentifier reportId,
+            UserIdentifier targetUserId,
             UserReportStatus status,
-            String reviewerId,
-            String note,
+            UserIdentifier reviewerId,
+            @Nullable String note,
             Instant reviewedAt
     ) implements UserReportEvent {
     }

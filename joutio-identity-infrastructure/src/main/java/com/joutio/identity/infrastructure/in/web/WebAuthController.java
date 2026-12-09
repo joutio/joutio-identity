@@ -93,7 +93,7 @@ public class WebAuthController {
                 passwordlessAuthUseCase.verifyCode(request.email(), request.code());
         webSessionService.establishSession(user, httpRequest, httpResponse);
         logger.info("Web session established via login code: userId={}", user.userId());
-        return ResponseEntity.ok(new WebLoginResponse(user.userId(), user.email()));
+        return ResponseEntity.ok(new WebLoginResponse(user.userId().value(), user.email()));
     }
 
     /**

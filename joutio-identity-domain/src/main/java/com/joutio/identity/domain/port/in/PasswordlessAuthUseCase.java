@@ -1,8 +1,12 @@
 package com.joutio.identity.domain.port.in;
 
+import com.joutio.identity.domain.identifier.UserIdentifier;
+import org.jmolecules.architecture.hexagonal.PrimaryPort;
+
 /**
  * Port entrant - Authentification sans mot de passe par code à usage unique (OTP email).
  */
+@PrimaryPort
 public interface PasswordlessAuthUseCase {
 
     /**
@@ -22,6 +26,6 @@ public interface PasswordlessAuthUseCase {
      */
     AuthenticatedUser verifyCode(String email, String code);
 
-    record AuthenticatedUser(String userId, String email) {
+    record AuthenticatedUser(UserIdentifier userId, String email) {
     }
 }

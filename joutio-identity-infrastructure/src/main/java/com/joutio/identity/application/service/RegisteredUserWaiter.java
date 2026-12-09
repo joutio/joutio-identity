@@ -1,5 +1,6 @@
 package com.joutio.identity.application.service;
 
+import com.joutio.identity.domain.identifier.UserIdentifier;
 import com.joutio.identity.domain.port.out.UserRepositoryPort;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -30,7 +31,7 @@ public class RegisteredUserWaiter {
     }
 
     /** Rend la main dès que le compte est lisible, ou après {@link #TIMEOUT} (journalisé). */
-    public void awaitReadable(String userId) {
+    public void awaitReadable(UserIdentifier userId) {
         long deadline = System.nanoTime() + TIMEOUT.toNanos();
         while (!userRepositoryPort.existsById(userId)) {
             if (System.nanoTime() >= deadline) {

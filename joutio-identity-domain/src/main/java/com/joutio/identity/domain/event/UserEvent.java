@@ -1,60 +1,41 @@
 package com.joutio.identity.domain.event;
 
+import com.joutio.identity.domain.identifier.AccountDeletionIdentifier;
+import com.joutio.identity.domain.identifier.UserSuspensionIdentifier;
+import com.joutio.identity.domain.identifier.UserIdentifier;
+import com.joutio.identity.domain.identifier.UserPremiumIdentifier;
 import com.joutio.identity.domain.model.PremiumSource;
 import com.joutio.identity.domain.model.SocialProvider;
 import com.joutio.identity.domain.model.SuspensionReinstatementReason;
-import com.joutio.identity.domain.model.User;
 import com.joutio.identity.domain.model.UserSuspensionReason;
+import org.jmolecules.event.types.DomainEvent;
 import org.jspecify.annotations.Nullable;
 
 import java.time.Instant;
 import java.time.LocalDate;
 
-/**
- * Le compte d'un joueur ({@code UserAggregate}) : chaque événement porte, dans {@link #user()}, le compte entier après le
- * changement, à la version de l'événement (séquence de l'agrégat). C'est le record que sert {@code GetUserQuery} et
- * qu'applique le client. Les autres champs restent pour les consommateurs des autres services.
- *
- * <p>Les événements écrits avant la migration V2 n'ont pas de {@code user} ({@code null}) : l'agrégat les rejoue champ
- * par champ, la projection les ignore.</p>
- */
-public sealed interface UserEvent {
+/** Les faits du compte d'un joueur ({@code UserAggregate}). */
+public sealed interface UserEvent extends DomainEvent {
 
-    String userId();
-
-    /** Le compte entier après le changement, à la version de cet événement. */
-    User user();
+    UserIdentifier userId();
 
     /**
      * Inscription. {@code provider} est non nul uniquement pour un enregistrement social. Le compte ne porte aucun mot
      * de passe : l'authentification repose sur un code à usage unique (OTP email) ou sur un provider social.
      */
     record UserRegisteredEvent(
-            String userId,
+            UserIdentifier userId,
             String email,
             @Nullable SocialProvider provider,
-            Instant createdAt,
-            User user
+            Instant createdAt
     ) implements UserEvent {
     }
 
     /** Un compte existant lie un nouveau provider social. */
     record SocialProviderLinkedEvent(
-            String userId,
+            UserIdentifier userId,
             SocialProvider provider,
-            Instant linkedAt,
-            User user
-    ) implements UserEvent {
-    }
-
-    /**
-     * Connexion réussie (OTP ou sociale), y compris la première qui suit la création du compte. Le compte ne change
-     * pas : seule sa version avance.
-     */
-    record UserLoggedInEvent(
-            String userId,
-            Instant loggedInAt,
-            User user
+            Instant linkedAt
     ) implements UserEvent {
     }
 
@@ -63,81 +44,72 @@ public sealed interface UserEvent {
      * {@code suspendedUntil} nul = suspension définitive.
      */
     record UserSuspendedEvent(
-            String userId,
+            UserIdentifier userId,
             String email,
-            String suspensionId,
+            UserSuspensionIdentifier suspensionId,
             UserSuspensionReason reason,
             @Nullable String note,
-            String suspendedBy,
+            UserIdentifier suspendedBy,
             Instant suspendedAt,
-            @Nullable Instant suspendedUntil,
-            User user
-    ) implements UserEvent {
-    }
-
-    /**
-     * Suppression définitive, transverse : chaque service efface les données du joueur. Le compte porté est anonymisé
-     * (statut {@code DELETED}, e-mail {@code deleted-<userId>@invalid.local}, aucune donnée personnelle).
-     */
-    record UserAccountDeletedEvent(
-            String userId,
-            String deletionId,
-            Instant deletedAt,
-            User user
+            @Nullable Instant suspendedUntil
     ) implements UserEvent {
     }
 
     /** Réintégration d'un compte suspendu (manuelle ou par expiration). */
     record UserReinstatedEvent(
-            String userId,
+            UserIdentifier userId,
             String email,
-            @Nullable String suspensionId,
+            UserSuspensionIdentifier suspensionId,
             SuspensionReinstatementReason reason,
             @Nullable String note,
-            String reinstatedBy,
-            Instant reinstatedAt,
-            User user
+            UserIdentifier reinstatedBy,
+            Instant reinstatedAt
     ) implements UserEvent {
     }
 
     /** Droit Premium accordé ou remplacé (prolongation, nouvelle échéance). {@code premiumUntil} nul = sans échéance. */
     record UserPremiumGrantedEvent(
-            String userId,
+            UserIdentifier userId,
+            UserPremiumIdentifier premiumId,
             PremiumSource source,
             @Nullable Instant premiumUntil,
-            String grantedBy,
-            Instant grantedAt,
-            User user
+            UserIdentifier grantedBy,
+            Instant grantedAt
     ) implements UserEvent {
     }
 
     /** Droit Premium retiré avant son échéance. */
     record UserPremiumRevokedEvent(
-            String userId,
-            PremiumSource source,
+            UserIdentifier userId,
+            UserPremiumIdentifier premiumId,
             @Nullable String note,
-            String revokedBy,
-            Instant revokedAt,
-            User user
+            UserIdentifier revokedBy,
+            Instant revokedAt
     ) implements UserEvent {
     }
 
     /** Date de naissance renseignée ou corrigée. Donnée privée : aucun service hors d'identity ne la projette. */
-    record UserBirthDateSetEvent(
-            String userId,
+    record UserBirthDateUpdatedEvent(
+            UserIdentifier userId,
             LocalDate birthDate,
-            String setBy,
-            Instant setAt,
-            User user
+            UserIdentifier updatedBy,
+            Instant updatedAt
     ) implements UserEvent {
     }
 
-    /** Le joueur a accepté la version {@code version} des CGU (2026-11-15). */
+    /** Le joueur a accepté la version {@code version} des CGU. */
     record UserTermsAcceptedEvent(
-            String userId,
+            UserIdentifier userId,
             String version,
-            Instant acceptedAt,
-            User user
+            Instant acceptedAt
+    ) implements UserEvent {
+    }
+
+    /** Suppression définitive, transverse : chaque service efface les données du joueur. */
+    record UserAccountDeletedEvent(
+            UserIdentifier userId,
+            AccountDeletionIdentifier deletionId,
+            Instant deletedAt
     ) implements UserEvent {
     }
 }

@@ -1,11 +1,9 @@
 package com.joutio.identity.domain.model;
 
-import java.nio.charset.StandardCharsets;
+import com.joutio.identity.domain.identifier.UserIdentifier;
 import java.time.Instant;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import java.util.UUID;
 
 /**
  * Règles pures des signalements de joueurs et des suspensions de compte. Les contrôles renvoient la violation
@@ -16,13 +14,6 @@ public interface UserReportRules {
     int MAX_COMMENT_LENGTH = 500;
     int MAX_NOTE_LENGTH = 500;
     int MAX_REASONS = UserReportReason.values().length;
-
-    /** Identifiant déterministe du thread (joueur signalé × signalant). */
-    static String threadId(String targetUserId, String reporterId) {
-        String seed = Objects.requireNonNull(targetUserId, "targetUserId") + "|"
-                + Objects.requireNonNull(reporterId, "reporterId");
-        return UUID.nameUUIDFromBytes(seed.getBytes(StandardCharsets.UTF_8)).toString();
-    }
 
     static Optional<String> reportViolation(Set<UserReportReason> reasons, String comment) {
         if (reasons == null || reasons.isEmpty()) {
@@ -52,9 +43,10 @@ public interface UserReportRules {
                 : Optional.empty();
     }
 
-    static Optional<String> selfReportViolation(String targetUserId, String reporterId) {
-        return Objects.equals(targetUserId, reporterId)
-                ? Optional.of("A player cannot report themselves")
-                : Optional.empty();
+    static Optional<String> selfReportViolation(UserIdentifier targetUserId, UserIdentifier reporterId) {
+        if (targetUserId.equals(reporterId)) {
+            return Optional.of("A player cannot report themselves");
+        }
+        return Optional.empty();
     }
 }

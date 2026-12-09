@@ -1,5 +1,6 @@
 package com.joutio.identity.domain.port.out;
 
+import org.jmolecules.architecture.hexagonal.SecondaryPort;
 import com.joutio.identity.domain.model.UserSuspensionReason;
 
 import java.time.Duration;
@@ -8,6 +9,7 @@ import java.time.Instant;
 /**
  * Port sortant d'envoi d'emails transactionnels.
  */
+@SecondaryPort
 public interface EmailSenderPort {
 
     /**

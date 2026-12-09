@@ -1,6 +1,7 @@
 package com.joutio.identity.infrastructure.security;
 
-import com.joutio.identity.domain.model.User;
+import com.joutio.identity.domain.identifier.UserIdentifier;
+import com.joutio.identity.domain.query.User;
 import com.joutio.identity.domain.port.out.UserRepositoryPort;
 import com.joutio.microservice.core.domain.model.security.JoutioPrincipal;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
@@ -36,7 +37,7 @@ public class SuspendedAccountTokenGenerator implements OAuth2TokenGenerator<OAut
                 ? null
                 : context.getPrincipal().getPrincipal();
         if (principal instanceof JoutioPrincipal joutioPrincipal) {
-            User user = userRepositoryPort.findById(joutioPrincipal.getUserId()).orElse(null);
+            User user = userRepositoryPort.findById(new UserIdentifier(joutioPrincipal.getUserId())).orElse(null);
             if (user != null && user.suspended(Instant.now())) {
                 throw new OAuth2AuthenticationException(new OAuth2Error(
                         "invalid_grant",

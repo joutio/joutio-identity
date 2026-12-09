@@ -1,6 +1,6 @@
 package com.joutio.identity.infrastructure.config;
 
-import com.joutio.identity.domain.model.AccountPolicy;
+import com.joutio.identity.domain.query.AccountPolicy;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

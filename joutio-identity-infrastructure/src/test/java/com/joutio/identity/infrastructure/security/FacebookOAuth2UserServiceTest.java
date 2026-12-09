@@ -1,9 +1,11 @@
 package com.joutio.identity.infrastructure.security;
 
 import com.joutio.identity.application.service.SocialUserService;
-import com.joutio.identity.domain.exception.UserReportProblems;
+import com.joutio.identity.domain.exception.UserProblems;
+import com.joutio.identity.domain.event.UserEvent;
+import com.joutio.identity.domain.identifier.UserIdentifier;
 import com.joutio.identity.domain.model.SocialProvider;
-import com.joutio.identity.domain.model.User;
+import com.joutio.identity.domain.query.User;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
@@ -12,7 +14,6 @@ import org.springframework.security.oauth2.core.user.DefaultOAuth2User;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -44,7 +45,8 @@ class FacebookOAuth2UserServiceTest {
 
     @Test
     void resolvesUserFromFacebookEmail() {
-        User user = new User("user-1", "player@example.com", Set.of(SocialProvider.FACEBOOK), Instant.now());
+        User user = User.registered(new UserEvent.UserRegisteredEvent(new UserIdentifier("user-1"),
+                "player@example.com", SocialProvider.FACEBOOK, Instant.now()), 0);
         when(socialUserService.resolveOrCreate(" Player@Example.COM ", SocialProvider.FACEBOOK))
                 .thenReturn(user);
         when(roles.forUser("user-1", "player@example.com"))
@@ -68,7 +70,7 @@ class FacebookOAuth2UserServiceTest {
     @Test
     void mapsSuspendedAccountToOAuth2Error() {
         when(socialUserService.resolveOrCreate("player@example.com", SocialProvider.FACEBOOK))
-                .thenThrow(new UserReportProblems.AccountSuspendedProblem("user-1"));
+                .thenThrow(new UserProblems.AccountSuspendedProblem(new UserIdentifier("user-1"), null, null));
 
         DefaultOAuth2User facebookUser = new DefaultOAuth2User(
                 List.of(new SimpleGrantedAuthority("ROLE_USER")),

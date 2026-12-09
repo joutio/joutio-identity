@@ -1,34 +1,30 @@
 package com.joutio.identity.domain.port.out;
 
-import com.joutio.identity.domain.model.UserReport;
-import com.joutio.identity.domain.model.UserReportCount;
-import com.joutio.identity.domain.model.UserReportSort;
-import com.joutio.identity.domain.model.UserReportStatus;
-import com.joutio.identity.domain.model.UserReportSummaryFilter;
-import com.joutio.identity.domain.model.UserReportSummaryPage;
+import com.joutio.identity.domain.identifier.UserIdentifier;
+import com.joutio.identity.domain.identifier.UserReportIdentifier;
+import com.joutio.identity.domain.identifier.UserReportThreadIdentifier;
+import com.joutio.identity.domain.query.UserReport;
 
 import java.util.List;
 import java.util.Optional;
+import org.jmolecules.architecture.hexagonal.SecondaryPort;
 
-/**
- * Port sortant de persistance des signalements de joueurs.
- */
+/** Les signalements servis, tels que {@code UserReportProjection} les tient. */
+@SecondaryPort
 public interface UserReportRepositoryPort {
 
     void save(UserReport report);
 
-    Optional<UserReport> findById(String reportId);
+    Optional<UserReport> findById(UserReportIdentifier reportId);
 
-    List<UserReport> findByTargetUserId(String targetUserId);
+    /** Les signalements reçus par le compte, du plus récent au plus ancien. */
+    List<UserReport> findByTargetUserId(UserIdentifier targetUserId);
 
-    List<UserReportCount> findCountsByTargetUserIds(List<String> targetUserIds);
+    /** Les fils où le compte est signalé ou signalant. */
+    List<UserReportThreadIdentifier> findThreadsInvolving(UserIdentifier userId);
 
-    UserReportSummaryPage findSummaryPage(UserReportSummaryFilter filter,
-                                          UserReportSort sort,
-                                          int page,
-                                          int size);
+    /** Efface les signalements où le compte est signalé ou signalant. */
+    void deleteInvolving(UserIdentifier userId);
 
-    long countByStatus(UserReportStatus status);
-
-    long countDistinctTargetUserIdByStatus(UserReportStatus status);
+    long countOpen();
 }

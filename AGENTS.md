@@ -13,17 +13,17 @@ profil vit dans `joutio-player`.
 
 - **Seul service à garder du REST** (OIDC et API d'authentification). Sans UI hébergée, sauf la
   page `/sign-in` des outils techniques.
-- Agrégats (chaque événement d'un agrégat servi porte l'**état entier** après le changement, à la version de son
-  événement, `AggregateLifecycle.getVersion()`) :
-  - `UserAggregate` (`userId`) : inscription, providers liés, connexions, date de naissance, CGU, Premium,
-    suspension, suppression. État = record `User`, porté par chaque `UserEvent` (`user()`) ;
-  - `UserStatusAggregate` (`status:<userId>`) : statut public (`UserStatus` : statut, échéance de suspension,
-    Premium et son échéance, jamais le motif ni l'origine du droit). Nourri par `UserStatusPolicy`
-    (`@DisallowReplay`, sans état) sur l'inscription, la suspension, la réintégration (balayeur compris), le Premium
-    accordé ou retiré et la suppression : `RecordUserRegistration/Suspension/Reinstatement/PremiumCommand`
-    (idempotentes, chacune nomme sa source : la séquence de l'événement du compte, `accountVersion`) →
-    `UserStatusChangedEvent` (état entier) ; `DeleteUserStatusCommand` → `UserStatusDeletedEvent`, `markDeleted()` ;
-  - `UserReportThreadAggregate` : un fil par paire signalé × signalant, un seul `OPEN` à la fois.
+- Service au [standard](../../docs/backend/standard-service.md) (ADR 0004). Agrégats, à l'état minimal de leurs
+  invariants (jamais le record servi), événements en faits (seulement ce qui change) :
+  - `UserAggregate` (`UserIdentifier`) : inscription, providers liés, date de naissance, CGU, Premium, suspension,
+    suppression. Historiques en entités, dans des `Map` de la racine : `UserSuspensionEntity`
+    (`UserSuspensionIdentifier`) et `UserPremiumEntity` (`UserPremiumIdentifier`). Les connexions ne sont pas des
+    faits du compte (la présence vit dans player) ;
+  - `UserReportThreadAggregate` (`UserReportThreadIdentifier.between(cible, signalant)`) : un fil par paire,
+    signalements en `UserReportEntity` dans une `Map` de la racine, un seul `OPEN` à la fois.
+- Les commandes portent l'heure et les identifiants (`suspensionId`, `premiumId`, `deletionId`) préparés par l'appelant.
+  L'unicité de l'email est hors de l'agrégat : `UserCommandService` réserve l'email (`EmailClaimPort`) avant
+  `RegisterUserCommand` et le rend si la commande échoue.
 - Aucune dépendance sortante vers un autre service.
 
 ## Authentification
@@ -66,7 +66,7 @@ OIDC    /oauth2/{authorize,token,jwks,revoke,introspect}, /.well-known/openid-co
 
 - **Compte système** (`JoutioConstants.SYSTEM_USER_ID`) : unique, admin et bot, sans credential,
   non connectable, seedé par `DataSeeder`. Jamais suspendable ni Premium.
-- **Date de naissance** (`SetBirthDateCommand`) : 15 ans minimum (`urn:joutio:identity:underage`),
+- **Date de naissance** (`UpdateBirthDateCommand`) : 15 ans minimum (`urn:joutio:identity:underage`),
   privée.
 - **CGU** (`AcceptTermsCommand`) : idempotent, version et date projetées. La comparaison avec la
   version en vigueur (`GetAccountPolicyQuery`) est faite par le client, comme la date de naissance exigée.
@@ -74,59 +74,61 @@ OIDC    /oauth2/{authorize,token,jwks,revoke,introspect}, /.well-known/openid-co
   - décision exclusivement admin, double suspension refusée, réintégration idempotente ;
   - une échéance passée vaut actif à la lecture (`AccountStatusRules`), avant même que
     `SuspensionExpirySweeper` réintègre ;
-  - à la suspension : sessions `AUTH_TX` et autorisations OAuth2 supprimées, OTP, social et refresh
+  - à la suspension : sessions (`AccessRevocationAdapter`, seul `JdbcTemplate` du service : tables du framework) `AUTH_TX` et autorisations OAuth2 supprimées, OTP, social et refresh
     refusés (`invalid_grant account_suspended`), email envoyé (la note reste interne).
 - **Premium** (`GrantPremiumCommand`, `RevokePremiumCommand`) :
   - `premiumUntil` nul = sans échéance ;
   - `PremiumSource` ∈ `MANUAL|APP_STORE|PLAY|WEB` (seul `MANUAL` est émis aujourd'hui) ;
-  - Grant idempotent sur un droit identique, Revoke idempotent ;
+  - un droit à la fois : `GrantPremiumCommand` pendant un droit actif → `PremiumAlreadyActiveProblem`
+    (`urn:joutio:identity:premiumAlreadyActive`) ; le renvoi du même `premiumId` est sans effet ; Revoke idempotent ;
+  - historique gardé : un droit retiré ou échu reste dans `user_premium`, avec l'auteur et la note de retrait ;
   - `GetUserEntitlementsQuery` → `premium` = droit actif, faux si le compte est suspendu (`PremiumRules`) ;
     `ROLE_ADMIN` ne donne pas le Premium (2026-11-20 : concepts dissociés).
 - **Suppression de compte** (`DeleteAccountCommand`, code OTP dédié) → `UserAccountDeletedEvent` (compte
-  anonymisé, `DELETED`), nettoyage des sessions, effacement de l'event store (compte, fils de signalements) ; le
-  statut public est supprimé puis `status:<userId>` effacé (`UserStatusProjection`).
+  anonymisé, `DELETED`). `UserProjection` nettoie d'abord (`AccountDeletionCleanupService`) : email libéré, codes,
+  accès, signalements, effacement de l'event store (compte, fils de signalements), audit sans donnée personnelle.
 - **Signalements** (`ReportUserCommand`, `ResolveUserReportCommand`) : snapshot du pseudonyme et
   de l'avatar, contexte `PROFILE|GAME`. Pas d'auto-suspension.
 
 ## Contrats (`joutio-identity-domain`)
 
-- Événements `UserEvent` (scellés), chacun avec le compte entier `user` en dernier champ :
-  - `UserRegisteredEvent` → player (création du profil), statut public ;
-  - `UserLoggedInEvent` (le compte ne change pas, sa version avance) ;
-  - `SocialProviderLinkedEvent`, `UserBirthDateSetEvent`, `UserTermsAcceptedEvent` ;
-  - `UserPremiumGranted/RevokedEvent` → statut public ;
-  - `UserSuspendedEvent` → notification (inbox), BFF (push), révocation des accès, statut public ;
-  - `UserReinstatedEvent` → statut public ;
-  - `UserAccountDeletedEvent` → tous les services concernés.
-- `UserStatusEvent` (scellés) : `UserStatusChangedEvent(userId, userStatus, accountVersion, changedAt)`,
-  `UserStatusDeletedEvent(userId, deletedAt)`. `UserReportEvent` : `UserReportedEvent`, `UserReportReviewedEvent`.
+- Identifiants (`domain/identifier`) : `UserIdentifier`, `UserReportThreadIdentifier`, `UserReportIdentifier`,
+  `SuspensionIdentifier`, `AccountDeletionIdentifier`, `GameIdentifier`.
+- Événements `UserEvent` (scellés, faits) :
+  - `UserRegisteredEvent(userId, email, provider, createdAt)` → player (création du profil) ;
+  - `SocialProviderLinkedEvent`, `UserBirthDateUpdatedEvent`, `UserTermsAcceptedEvent` ;
+  - `UserPremiumGranted/RevokedEvent` ;
+  - `UserSuspendedEvent` → notification (inbox), BFF (push), révocation des accès ; `UserReinstatedEvent` ;
+  - `UserAccountDeletedEvent(userId, deletionId, deletedAt)` → tous les services concernés.
+- `UserReportEvent` : `UserReportedEvent`, `UserReportReviewedEvent`.
+- Erreurs : `UserProblems` (dont `userDeleted`, `invalidTermsVersion`, `systemAccountProtected` pour tout refus sur
+  le compte système, `accountSuspended` avec `suspendedUntil` et le motif), `UserReportProblems`.
 - Requêtes `UserQuery.*` :
-  - ressources ([ADR 0002](../../docs/backend/decisions/0002-vues-servies-bff-passerelle.md), avenant du
-    2026-12-03), voir [Read models et ressources](#read-models-et-ressources) : `GetUserQuery`, `GetUserStatusQuery` ;
+  - ressources ([ADR 0002](../../docs/backend/decisions/0002-vues-servies-bff-passerelle.md)) : `GetUserQuery`,
+    `GetUserStatusQuery`, voir [Lectures](#lectures) ;
   - `GetAccountPolicyQuery()` → `AccountPolicy` (CGU en vigueur, date depuis laquelle la date de naissance est
-    exigée), commune à tous les joueurs ;
-  - `FindUserQuery`, `FindUserByEmailQuery` ;
-  - `GetUserEntitlementsQuery` : droits d'un joueur (Premium, suspension prioritaire), lus par le BFF quand il prépare
-    une commande qui en dépend ;
-  - `UserSearchQuery`, avec les filtres admin `status` (suspension effective) et `reported` ;
-  - console (`UserAdminQueryHandler`, une requête par lecture, jointe par identity ; avenant du 2026-12-02 de
-    l'[ADR 0002](../../docs/backend/decisions/0002-vues-servies-bff-passerelle.md#avenant-du-2026-12-02--administration)) :
-    `GetAdminUserPageQuery(AdminUserFilter)` (catalogue : id exact, fragment d'e-mail, ids trouvés par pseudonyme chez
-    player, statut effectif, signalés) et `UserReportQuery.GetReportedUserPageQuery` → `AdminUserPage` (lignes
-    `AdminUserResponse` : compte et compteurs de signalements), `GetAdminUserDetailQuery` → `AdminUserDetailResponse`
-    (compte sans date de naissance, signalements reçus avec leur `threadId`) ;
-  - `UserReportQuery.*`.
+    exigée) ;
+  - `GetUserEntitlementsQuery` → `UserEntitlements` (Premium effectif, suspension prioritaire), lue par le BFF quand
+    il prépare une commande qui en dépend ;
+  - console (`UserAdminQueryHandler`) : `GetAdminUserPageQuery(SearchRequest)` → `SearchResponse<AdminUser>`
+    (filtres `userId` `EQUALS`/`IN` — ids trouvés par pseudonyme chez player —, `email` `CONTAINS`, `status`,
+    `openReports`/`totalReports` `GREATER_THAN` 0 ; tris `createdAt` par défaut décroissant, `lastReportedAt`,
+    `openReports`), `GetAdminUserDetailQuery` → `AdminUserDetail` (compte, historiques des suspensions et des droits Premium, signalements reçus) ;
+  - `UserReportQuery.GetUserReportStatsQuery` → `UserReportStats`.
 
-## Read models et ressources
+## Lectures
 
-Le `@QueryHandler` renvoie le record du domaine tel qu'il est stocké, `null` s'il n'existe pas ; la projection émet
-ensuite chaque événement du domaine en `EventEnvelope` (version = séquence).
+Une projection par agrégat ; la requête façonne le résultat. `User` (`@QueryModel`) est le compte complet, historiques
+et notes internes compris, construit par `User.apply(event, séquence)` ; chaque audience en reçoit sa part.
 
-| Projection (groupe) | Table | Ressource |
+| Projection (groupe) | Tables | Lectures |
 |---|---|---|
-| `UserProjection` (`user-projection`) | `user_entry` (compte supprimé gardé, anonymisé, `DELETED`) | `GetUserQuery(userId)` → `User`, puis `UserEvent` : ressource privée `account` (le joueur seul) et filtre d'accès du BFF (`Accounts`, `CurrentUserExistsFilter`) |
-| `UserStatusProjection` (`user-status-projection`) | `user_status` (ligne effacée avec le compte) | `GetUserStatusQuery(userId)` → `UserStatus`, `null` sans statut (compte inconnu ou supprimé), puis `UserStatusEvent` : ressource publique `user-status` |
-| `UserReportProjection` | `user_report` | lectures admin |
+| `UserProjection` (`user-projection`) | `user_entry` (compte supprimé gardé, anonymisé, `DELETED` ; `status` en texte et `suspended_until` pour la console et le balayeur ; compteurs de signalements), `user_suspension`, `user_premium` (historiques) | `GetUserQuery` → `UserAccount.of(User)` (suspension et Premium en cours, sans note ni auteur), puis `UserAccountEvent.of` de chaque fait : ressource privée `account` et filtre d'accès du BFF. `GetUserStatusQuery` → `UserStatus.of(User)`, `null` si supprimé, puis `UserStatusEvent.of` des faits publics : ressource `user-status`. Les deux flux sont à la séquence du fait, qui peut sauter. Console : catalogue `AdminUser`, dossier `AdminUserDetail` (historiques complets) |
+| `UserReportProjection` (`user-report-projection`) | `user_report` | dossier de la console ; tient les compteurs `open_reports`, `total_reports`, `last_reported_at` du compte signalé |
+
+Persistance : entités `*JpaEntity` (historiques en `@OneToMany` mis à jour en place par le mapper), méthodes dérivées
+seulement (`DerivedQueriesTest`), recherche du SDK. Migration `V3` : compteurs, historiques, suppression de
+`user_status`.
 
 ## Multi-instance
 
@@ -160,9 +162,6 @@ mvn -pl joutio-identity-infrastructure test
 ```
 
 ## Pièges
-
-- Le compte servi au joueur (`account`) est le record `User` entier : il porte aussi la note interne de suspension,
-  son auteur et l'auteur du Premium.
 
 - Le seeder OIDC ne met pas à jour un client existant : supprimer sa ligne
   `oauth2_registered_client`, puis redémarrer.

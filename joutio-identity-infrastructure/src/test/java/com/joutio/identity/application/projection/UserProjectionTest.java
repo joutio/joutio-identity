@@ -1,96 +1,110 @@
 package com.joutio.identity.application.projection;
 
-import com.joutio.axon.autoconfigure.erasure.AxonEventStoreErasureService;
 import com.joutio.identity.application.service.AccountDeletionCleanupService;
 import com.joutio.identity.domain.event.UserEvent;
-import com.joutio.identity.domain.event.UserEvent.UserAccountDeletedEvent;
+import com.joutio.identity.domain.identifier.AccountDeletionIdentifier;
+import com.joutio.identity.domain.identifier.UserSuspensionIdentifier;
+import com.joutio.identity.domain.identifier.UserIdentifier;
+import com.joutio.identity.domain.identifier.UserPremiumIdentifier;
 import com.joutio.identity.domain.model.AccountStatus;
-import com.joutio.identity.domain.model.User;
-import com.joutio.identity.domain.model.UserSuspension;
 import com.joutio.identity.domain.model.UserSuspensionReason;
 import com.joutio.identity.domain.port.out.UserRepositoryPort;
+import com.joutio.identity.domain.query.User;
+import com.joutio.identity.domain.query.UserAccountEvent;
 import com.joutio.identity.domain.query.UserQuery;
+import com.joutio.identity.domain.query.UserStatusEvent;
 import com.joutio.microservice.core.domain.model.event.EventEnvelope;
 import org.axonframework.queryhandling.QueryUpdateEmitter;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
 import java.time.Instant;
-import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class UserProjectionTest {
 
     private static final Instant AT = Instant.parse("2026-10-03T18:02:00Z");
+    private static final UserIdentifier USER = new UserIdentifier("user-1");
 
-    private final UserRepositoryPort repository = mock(UserRepositoryPort.class);
-    private final AccountDeletionCleanupService deletionCleanupService = mock(AccountDeletionCleanupService.class);
-    private final AxonEventStoreErasureService eventStoreErasureService = mock(AxonEventStoreErasureService.class);
+    private final UserRepositoryPort users = mock(UserRepositoryPort.class);
+    private final AccountDeletionCleanupService deletionCleanup = mock(AccountDeletionCleanupService.class);
     private final QueryUpdateEmitter emitter = mock(QueryUpdateEmitter.class);
-    private final UserProjection projection = new UserProjection(
-            repository, deletionCleanupService, eventStoreErasureService, emitter);
+    private final UserProjection projection = new UserProjection(users, deletionCleanup, emitter);
 
     @Test
-    void savesTheCarriedAccountAndEmitsTheEventAtItsSequence() {
-        User suspended = activeUser().withStatus(AccountStatus.SUSPENDED, new UserSuspension("s1",
-                UserSuspensionReason.HARASSMENT, "internal", "admin-1", AT, null, null, null, null, null))
-                .withVersion(12);
-        when(repository.findById("user-1")).thenReturn(Optional.of(activeUser()));
-        UserEvent.UserSuspendedEvent event = new UserEvent.UserSuspendedEvent("user-1", "user@joutio.dev", "s1",
-                UserSuspensionReason.HARASSMENT, "internal", "admin-1", AT, null, suspended);
+    void registration_savesTheNewAccountAndEmitsTheEvent() {
+        UserEvent.UserRegisteredEvent event = new UserEvent.UserRegisteredEvent(USER, "user@joutio.dev", null, AT);
+
+        projection.on(event, 0, AT);
+
+        verify(users).save(User.registered(event, 0));
+        assertThat(emitted().payload()).isEqualTo(UserAccountEvent.of(event));
+    }
+
+    @Test
+    void anEvent_isAppliedToTheAccountAndEmittedAtItsSequence() {
+        when(users.findById(USER)).thenReturn(Optional.of(activeUser()));
+        UserEvent.UserSuspendedEvent event = new UserEvent.UserSuspendedEvent(USER, "user@joutio.dev",
+                new UserSuspensionIdentifier("s1"), UserSuspensionReason.HARASSMENT, "internal",
+                new UserIdentifier("admin-1"), AT, null);
 
         projection.on(event, 12, AT);
 
-        verify(repository).save(suspended);
-        ArgumentCaptor<Object> update = ArgumentCaptor.forClass(Object.class);
-        verify(emitter).emit(eq(UserQuery.GetUserQuery.class), any(), update.capture());
-        EventEnvelope envelope = (EventEnvelope) update.getValue();
+        ArgumentCaptor<User> saved = ArgumentCaptor.forClass(User.class);
+        verify(users).save(saved.capture());
+        assertThat(saved.getValue().status()).isEqualTo(AccountStatus.SUSPENDED);
+        assertThat(saved.getValue().version()).isEqualTo(12);
+        EventEnvelope envelope = emitted();
         assertThat(envelope.aggregateId()).isEqualTo("user-1");
         assertThat(envelope.sequenceNumber()).isEqualTo(12);
-        assertThat(envelope.payload()).isEqualTo(event);
+        assertThat(envelope.payload()).isEqualTo(UserAccountEvent.of(event));
     }
 
     @Test
-    void anEventOfADeletedAccount_isIgnored() {
-        when(repository.findById("user-1")).thenReturn(Optional.of(activeUser().deleted()));
+    void accountDeletion_cleansUpThenKeepsTheAnonymizedAccount() {
+        User user = activeUser();
+        when(users.findById(USER)).thenReturn(Optional.of(user));
+        UserEvent.UserAccountDeletedEvent event = new UserEvent.UserAccountDeletedEvent(USER,
+                new AccountDeletionIdentifier("deletion-1"), AT);
 
-        projection.on(new UserEvent.UserLoggedInEvent("user-1", AT, activeUser().withVersion(5)), 5, AT);
+        projection.on(event, 9, AT);
 
-        verify(repository, never()).save(any());
-        verifyNoInteractions(emitter);
+        verify(deletionCleanup).cleanup(user, event);
+        ArgumentCaptor<User> saved = ArgumentCaptor.forClass(User.class);
+        verify(users).save(saved.capture());
+        assertThat(saved.getValue().status()).isEqualTo(AccountStatus.DELETED);
+        assertThat(saved.getValue().email()).isEqualTo("deleted-user-1@invalid.local");
+        assertThat(emitted().payload()).isEqualTo(new UserAccountEvent.UserAccountDeletedEvent(USER));
     }
 
     @Test
-    void accountDeletion_cleansUpErasesAndKeepsTheAnonymizedAccount() {
-        when(repository.findById("user-1")).thenReturn(Optional.of(activeUser()));
-        when(deletionCleanupService.reportThreadIds("user-1")).thenReturn(List.of("thread-1"));
-        User deleted = activeUser().deleted().withVersion(9);
+    void aPublicFact_isAlsoEmittedToTheStatusSubscribers() {
+        when(users.findById(USER)).thenReturn(Optional.of(activeUser()));
 
-        projection.on(new UserAccountDeletedEvent("user-1", "deletion-1", AT, deleted), 9, AT);
+        projection.on(new UserEvent.UserPremiumRevokedEvent(USER, new UserPremiumIdentifier("premium-1"), null,
+                new UserIdentifier("admin-1"), AT), 4, AT);
 
-        verify(deletionCleanupService).cleanup("user-1", "user@joutio.dev", "deletion-1", AT);
-        verify(eventStoreErasureService).eraseAggregates(List.of("user-1", "thread-1"));
-        verify(deletionCleanupService).markCompleted("deletion-1");
-        verify(repository).save(deleted);
+        ArgumentCaptor<Object> update = ArgumentCaptor.forClass(Object.class);
+        verify(emitter).emit(eq(UserQuery.GetUserStatusQuery.class), any(), update.capture());
+        EventEnvelope envelope = (EventEnvelope) update.getValue();
+        assertThat(envelope.sequenceNumber()).isEqualTo(4);
+        assertThat(envelope.payload()).isEqualTo(new UserStatusEvent.UserStatusPremiumRevokedEvent(USER));
+    }
+
+    private EventEnvelope emitted() {
         ArgumentCaptor<Object> update = ArgumentCaptor.forClass(Object.class);
         verify(emitter).emit(eq(UserQuery.GetUserQuery.class), any(), update.capture());
-        User emitted = ((UserEvent) ((EventEnvelope) update.getValue()).payload()).user();
-        assertThat(emitted.status()).isEqualTo(AccountStatus.DELETED);
-        assertThat(emitted.email()).isEqualTo("deleted-user-1@invalid.local");
-        assertThat(emitted.birthDate()).isNull();
+        return (EventEnvelope) update.getValue();
     }
 
     private static User activeUser() {
-        return new User("user-1", "user@joutio.dev", Set.of(), AT);
+        return User.registered(new UserEvent.UserRegisteredEvent(USER, "user@joutio.dev", null, AT), 0);
     }
 }

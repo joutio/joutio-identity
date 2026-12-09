@@ -1,71 +1,44 @@
 package com.joutio.identity.domain.port.out;
 
+import com.joutio.identity.domain.identifier.UserIdentifier;
+import com.joutio.identity.domain.query.AdminUser;
+import com.joutio.identity.domain.query.User;
 import com.joutio.microservice.core.infrastructure.in.api.request.SearchRequest;
 import com.joutio.microservice.core.infrastructure.in.api.response.SearchResponse;
-import com.joutio.identity.domain.model.User;
 
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import org.jmolecules.architecture.hexagonal.SecondaryPort;
 
-/**
- * Port sortant - Lecture des utilisateurs depuis la persistence.
- */
+/** Les comptes servis, tels que {@code UserProjection} les tient, et leurs compteurs de signalements. */
+@SecondaryPort
 public interface UserRepositoryPort {
 
-    /**
-     * Persiste un utilisateur (creation ou mise a jour).
-     *
-     * @param user le modèle domaine à persister
-     */
     void save(User user);
 
-    /**
-     * Trouve un utilisateur par son identifiant.
-     *
-     * @param userId l'identifiant de l'utilisateur
-     * @return l'utilisateur trouve, ou Optional.empty() s'il n'existe pas
-     */
-    Optional<User> findById(String userId);
+    Optional<User> findById(UserIdentifier userId);
 
-    /**
-     * Trouve un utilisateur par son email.
-     *
-     * @param email l'email de l'utilisateur
-     * @return l'utilisateur trouve, ou Optional.empty() s'il n'existe pas
-     */
+    /** Le compte non supprimé qui porte cet email. */
     Optional<User> findByEmail(String email);
 
-    /**
-     * Résolution en lot (recherche admin, badges publics).
-     */
-    List<User> findAllByIds(List<String> userIds);
+    boolean existsById(UserIdentifier userId);
 
-    SearchResponse<User> findAll(SearchRequest request);
+    Optional<AdminUser> findAdminUser(UserIdentifier userId);
 
-    /**
-     * Vérifie si un utilisateur existe avec cet email.
-     *
-     * @param email l'email a verifier (non null, non vide)
-     * @return true si un utilisateur avec cet email existe deja
-     */
-    boolean existsByEmail(String email);
+    /** Le catalogue de la console, filtré et trié par {@code request}. */
+    SearchResponse<AdminUser> findAdminUsers(SearchRequest request);
 
-    /**
-     * Vérifie si un utilisateur existe avec cet identifiant.
-     *
-     * @param userId l'identifiant a verifier (non null, non vide)
-     * @return true si l'utilisateur existe
-     */
-    boolean existsById(String userId);
+    /** Comptes suspendus dont l'échéance est passée, les plus anciens d'abord (balayeur). */
+    List<UserIdentifier> findExpiredSuspensions(Instant now);
 
-    /**
-     * Identifiants des comptes dont la suspension temporaire est échue.
-     */
-    List<String> findExpiredSuspensionIds(Instant now, int limit);
+    /** Un signalement reçu par le compte : un ouvert et un au total de plus. */
+    void reportReceived(UserIdentifier userId, Instant reportedAt);
 
-    /**
-     * Compte les comptes effectivement suspendus à l'instant donné.
-     */
-    long countSuspended(Instant now);
+    /** Un signalement du compte tranché : un ouvert de moins. */
+    void reportReviewed(UserIdentifier userId);
+
+    long countSuspended();
+
+    long countReported();
 }

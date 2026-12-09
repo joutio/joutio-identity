@@ -1,48 +1,44 @@
 package com.joutio.identity.domain.query;
 
-import com.joutio.identity.domain.model.AdminUserFilter;
-
+import com.joutio.identity.domain.identifier.UserIdentifier;
 import com.joutio.microservice.core.infrastructure.in.api.request.SearchRequest;
 
-import java.util.List;
-
+/** Requêtes du compte. */
 public interface UserQuery {
 
-    record UserSearchQuery(SearchRequest request) implements UserQuery {}
-
-    record UserExistsByIdQuery(String userId) implements UserQuery {}
-
-    record UserExistsByEmailQuery(String email) implements UserQuery {}
+    /**
+     * Le compte vu par son joueur ({@link UserAccount}, {@code null} s'il n'existe pas ; un compte supprimé reste servi,
+     * {@code DELETED}), puis chaque {@link UserAccountEvent} en {@code EventEnvelope}. Ressource privée {@code account}
+     * et filtre d'accès du BFF.
+     */
+    record GetUserQuery(UserIdentifier userId) implements UserQuery {
+    }
 
     /**
-     * Le compte tel qu'il est stocké ({@link com.joutio.identity.domain.model.User}, {@code null} s'il n'existe pas ;
-     * un compte supprimé reste servi, anonymisé, au statut {@code DELETED}), puis chaque {@code UserEvent} en
-     * {@code EventEnvelope}. Ressource privée {@code account} (lue par le joueur seul) et filtre d'accès du BFF.
+     * Le statut public ({@link UserStatus}, lu depuis le compte, {@code null} pour un compte inconnu ou supprimé), puis
+     * chaque {@link UserStatusEvent} en {@code EventEnvelope}. Ressource {@code user-status}.
      */
-    record GetUserQuery(String userId) implements UserQuery {}
+    record GetUserStatusQuery(UserIdentifier userId) implements UserQuery {
+    }
+
+    /** Les règles du compte en vigueur ({@link AccountPolicy}), communes à tous les joueurs. */
+    record GetAccountPolicyQuery() implements UserQuery {
+    }
+
+    /** Les droits effectifs d'un compte ({@link UserEntitlements}). */
+    record GetUserEntitlementsQuery(UserIdentifier userId) implements UserQuery {
+    }
 
     /**
-     * Le statut public d'un compte ({@link com.joutio.identity.domain.model.UserStatus}, {@code null} sans statut :
-     * compte inconnu ou supprimé), puis chaque {@code UserStatusEvent} en {@code EventEnvelope}. Ressource
-     * {@code user-status}.
+     * Le catalogue des comptes de la console ({@code SearchResponse<AdminUser>}), par la recherche du SDK. Filtres :
+     * {@code userId} ({@code EQUALS}, {@code IN}), {@code email} ({@code CONTAINS}), {@code status},
+     * {@code openReports} et {@code totalReports} ({@code GREATER_THAN} 0 : les signalés). Tris : {@code createdAt}
+     * (défaut, plus récents d'abord), {@code lastReportedAt}, {@code openReports}.
      */
-    record GetUserStatusQuery(String userId) implements UserQuery {}
+    record GetAdminUserPageQuery(SearchRequest request) implements UserQuery {
+    }
 
-    /**
-     * Les règles du compte en vigueur ({@link com.joutio.identity.domain.model.AccountPolicy} : CGU à accepter, date
-     * de naissance exigée), communes à tous les joueurs ; le client juge le compte avec elles.
-     */
-    record GetAccountPolicyQuery() implements UserQuery {}
-
-    record FindUserQuery(String userId) implements UserQuery {}
-
-    record FindUserByEmailQuery(String email) implements UserQuery {}
-
-    record GetUserEntitlementsQuery(String userId) implements UserQuery {}
-
-    /** Catalogue des comptes de la console → {@code AdminUserPage}, du plus récent au plus ancien. */
-    record GetAdminUserPageQuery(AdminUserFilter filter, int page, int size) implements UserQuery {}
-
-    /** Dossier d'un joueur dans la console → {@code AdminUserDetailResponse}. */
-    record GetAdminUserDetailQuery(String userId) implements UserQuery {}
+    /** Le dossier d'un joueur dans la console ({@link AdminUserDetail}). */
+    record GetAdminUserDetailQuery(UserIdentifier userId) implements UserQuery {
+    }
 }

@@ -1,27 +1,35 @@
 package com.joutio.identity.domain.model;
 
-import java.time.Instant;
-import java.util.Objects;
+import org.jspecify.annotations.Nullable;
 
-/** Règles pures du droit Premium. */
+import java.time.Instant;
+
+/** Règles pures du droit Premium : un droit est une source et une échéance ({@code null} : sans échéance). */
 public interface PremiumRules {
 
-    /** Actif si accordé et sans échéance ou d'échéance future. */
-    static boolean isActive(UserPremium premium, Instant now) {
-        if (premium == null) {
+    /** Actif si accordé ({@code source} non nulle) et sans échéance ou d'échéance future. */
+    static boolean isActive(@Nullable PremiumSource source, @Nullable Instant premiumUntil, Instant now) {
+        if (source == null) {
             return false;
         }
-        return premium.premiumUntil() == null
-                || premium.premiumUntil().isAfter(Objects.requireNonNull(now, "now"));
+        if (premiumUntil == null) {
+            return true;
+        }
+        return premiumUntil.isAfter(now);
     }
 
-    /**
-     * Droit effectif : un compte suspendu ou supprimé n'exerce aucun droit Premium, même accordé.
-     */
-    static boolean isEffective(AccountStatus status, Instant suspendedUntil, UserPremium premium, Instant now) {
-        if (status == AccountStatus.DELETED || AccountStatusRules.isSuspended(status, suspendedUntil, now)) {
+    /** Droit effectif : un compte suspendu ou supprimé n'exerce aucun droit Premium, même accordé. */
+    static boolean isEffective(AccountStatus status,
+                               @Nullable Instant suspendedUntil,
+                               @Nullable PremiumSource source,
+                               @Nullable Instant premiumUntil,
+                               Instant now) {
+        if (status == AccountStatus.DELETED) {
             return false;
         }
-        return isActive(premium, now);
+        if (AccountStatusRules.isSuspended(status, suspendedUntil, now)) {
+            return false;
+        }
+        return isActive(source, premiumUntil, now);
     }
 }

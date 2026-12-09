@@ -1,6 +1,6 @@
 package com.joutio.identity.infrastructure.security;
 
-import com.joutio.identity.domain.model.User;
+import com.joutio.identity.domain.query.User;
 import com.joutio.identity.domain.port.out.UserRepositoryPort;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -44,9 +44,9 @@ public class UserDetailsServiceImpl implements UserDetailsService {
         logger.debug("User loaded successfully: userId={}", user.userId());
 
         return new UserPrincipal(
-                user.userId(),
+                user.userId().value(),
                 user.email(),
-                roles.forUser(user.userId(), user.email())
+                roles.forUser(user.userId().value(), user.email())
         );
     }
 }

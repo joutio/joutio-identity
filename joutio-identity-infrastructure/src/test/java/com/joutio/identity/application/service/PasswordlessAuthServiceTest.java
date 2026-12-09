@@ -1,12 +1,10 @@
 package com.joutio.identity.application.service;
 
 import com.joutio.identity.domain.model.LoginCode;
-import com.joutio.identity.domain.port.in.FindUserUseCase;
-import com.joutio.identity.domain.port.in.RecordUserLoginUseCase;
-import com.joutio.identity.domain.port.in.RegisterUserUseCase;
+import com.joutio.identity.domain.port.in.UserCommandUseCase;
 import com.joutio.identity.domain.port.out.EmailSenderPort;
+import com.joutio.identity.domain.port.out.UserRepositoryPort;
 import com.joutio.identity.domain.port.out.LoginCodeRepositoryPort;
-import com.joutio.identity.infrastructure.properties.AppProperties;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -93,20 +91,9 @@ class PasswordlessAuthServiceTest {
 
     private PasswordlessAuthService service(String domain, String code) {
         when(loginCodes.findByEmail(anyString())).thenReturn(Optional.empty());
-        AppProperties properties = new AppProperties(
-                new AppProperties.AuthorizationServer("", ""),
-                new AppProperties.Security("login",
-                        new AppProperties.Security.OAuth2("ok", "ko"),
-                        new AppProperties.Security.Cors(List.of()),
-                        new AppProperties.Security.Session("AUTH_TX", "Lax", false, "/"),
-                        List.of()),
-                new AppProperties.Mail("", "from", "base-url"),
-                new AppProperties.Jwk("", false),
-                new AppProperties.Auth("", new AppProperties.Auth.Mobile("mobile", "", ""),
-                        new AppProperties.Auth.LoadTest(domain, code)),
-                new AppProperties.SeedData(false));
+        LoginCodeSettings settings = new LoginCodeSettings("", domain, code);
         return new PasswordlessAuthService(loginCodes, emailSender,
-                mock(FindUserUseCase.class), mock(RegisterUserUseCase.class),
-                mock(RecordUserLoginUseCase.class), PLAIN, mock(RegisteredUserWaiter.class), properties);
+                mock(UserRepositoryPort.class), mock(UserCommandUseCase.class),
+                PLAIN, mock(RegisteredUserWaiter.class), settings);
     }
 }

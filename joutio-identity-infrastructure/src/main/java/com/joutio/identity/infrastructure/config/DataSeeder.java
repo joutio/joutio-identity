@@ -1,8 +1,11 @@
 package com.joutio.identity.infrastructure.config;
 
+import com.joutio.identity.domain.command.UserCommand;
+import com.joutio.identity.domain.identifier.UserIdentifier;
+import com.joutio.identity.domain.port.in.UserCommandUseCase;
+import com.joutio.identity.domain.port.out.UserRepositoryPort;
+import java.time.Instant;
 import com.joutio.microservice.core.domain.constant.JoutioConstants;
-import com.joutio.identity.domain.port.in.CheckUserUseCase;
-import com.joutio.identity.domain.port.in.RegisterUserUseCase;
 import com.joutio.identity.infrastructure.properties.AppProperties;
 import com.joutio.microservice.core.domain.constant.JoutioConstants;
 import org.axonframework.modelling.command.AggregateStreamCreationException;
@@ -25,15 +28,15 @@ import java.util.concurrent.CompletionException;
 public class DataSeeder implements CommandLineRunner {
 
     private static final Logger logger = LoggerFactory.getLogger(DataSeeder.class);
-    private final RegisterUserUseCase registerUserUseCase;
-    private final CheckUserUseCase checkUserUseCase;
+    private final UserCommandUseCase userCommands;
+    private final UserRepositoryPort users;
     private final boolean seedDataEnabled;
 
-    public DataSeeder(RegisterUserUseCase registerUserUseCase,
-                      CheckUserUseCase checkUserUseCase,
+    public DataSeeder(UserCommandUseCase userCommands,
+                      UserRepositoryPort users,
                       AppProperties properties) {
-        this.registerUserUseCase = registerUserUseCase;
-        this.checkUserUseCase = checkUserUseCase;
+        this.userCommands = userCommands;
+        this.users = users;
         this.seedDataEnabled = properties.seedData().enabled();
     }
 
@@ -52,9 +55,9 @@ public class DataSeeder implements CommandLineRunner {
     }
 
     private void seedSystemUser() {
-        String userId = JoutioConstants.SYSTEM_USER_ID;
+        UserIdentifier userId = new UserIdentifier(JoutioConstants.SYSTEM_USER_ID);
 
-        if (checkUserUseCase.existsById(userId).join()) {
+        if (users.existsById(userId)) {
             logger.info("System user already exists, skipping creation");
             return;
         }
@@ -62,7 +65,12 @@ public class DataSeeder implements CommandLineRunner {
         logger.info("Creating system user: {}", JoutioConstants.SYSTEM_USER_EMAIL);
 
         try {
-            registerUserUseCase.registerUser(userId, JoutioConstants.SYSTEM_USER_EMAIL).join();
+            UserCommand.RegisterUserCommand command = new UserCommand.RegisterUserCommand(
+                    userId,
+                    JoutioConstants.SYSTEM_USER_EMAIL,
+                    null,
+                    Instant.now());
+            userCommands.register(command).join();
             logger.info("✓ System user created: {}", userId);
         } catch (CompletionException exception) {
             if (isAggregateAlreadyExists(exception)) {

@@ -1,72 +1,70 @@
 package com.joutio.identity.application.service;
 
+import com.joutio.axon.autoconfigure.erasure.AxonEventStoreErasureService;
+import com.joutio.identity.domain.event.UserEvent;
+import com.joutio.identity.domain.identifier.UserIdentifier;
+import com.joutio.identity.domain.identifier.UserReportThreadIdentifier;
+import com.joutio.identity.domain.port.out.AccessRevocationPort;
+import com.joutio.identity.domain.port.out.AccountDeletionAuditPort;
+import com.joutio.identity.domain.port.out.AccountDeletionCodeRepositoryPort;
 import com.joutio.identity.domain.port.out.EmailClaimPort;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.joutio.identity.domain.port.out.LoginCodeRepositoryPort;
+import com.joutio.identity.domain.port.out.UserReportRepositoryPort;
+import com.joutio.identity.domain.query.User;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
- * Nettoyage local d'un compte supprimé : email, codes OTP, sessions et autorisations.
- * Les données des autres services sont nettoyées par leurs handlers du même événement.
+ * Nettoyage local d'un compte supprimé : email, codes, accès, signalements, puis effacement du compte et de ses fils
+ * de signalements dans l'event store. Les autres services nettoient leurs données sur le même événement.
  */
 @Service
 public class AccountDeletionCleanupService {
 
-    private final EmailClaimPort emailClaimPort;
-    private final AccountAccessRevocationService accessRevocationService;
-    private final JdbcTemplate jdbcTemplate;
+    private final EmailClaimPort emailClaims;
+    private final LoginCodeRepositoryPort loginCodes;
+    private final AccountDeletionCodeRepositoryPort deletionCodes;
+    private final UserReportRepositoryPort reports;
+    private final AccessRevocationPort accesses;
+    private final AccountDeletionAuditPort audit;
+    private final AxonEventStoreErasureService eventStore;
 
-    public AccountDeletionCleanupService(EmailClaimPort emailClaimPort,
-                                         AccountAccessRevocationService accessRevocationService,
-                                         JdbcTemplate jdbcTemplate) {
-        this.emailClaimPort = emailClaimPort;
-        this.accessRevocationService = accessRevocationService;
-        this.jdbcTemplate = jdbcTemplate;
+    public AccountDeletionCleanupService(EmailClaimPort emailClaims,
+                                         LoginCodeRepositoryPort loginCodes,
+                                         AccountDeletionCodeRepositoryPort deletionCodes,
+                                         UserReportRepositoryPort reports,
+                                         AccessRevocationPort accesses,
+                                         AccountDeletionAuditPort audit,
+                                         AxonEventStoreErasureService eventStore) {
+        this.emailClaims = emailClaims;
+        this.loginCodes = loginCodes;
+        this.deletionCodes = deletionCodes;
+        this.reports = reports;
+        this.accesses = accesses;
+        this.audit = audit;
+        this.eventStore = eventStore;
     }
 
-    /** Threads de signalements impliquant le compte, à effacer de l'event store. */
-    @Transactional(readOnly = true)
-    public java.util.List<String> reportThreadIds(String userId) {
-        return jdbcTemplate.queryForList("""
-                SELECT DISTINCT thread_id FROM user_report
-                WHERE target_user_id = ? OR reporter_id = ?
-                """, String.class, userId, userId);
-    }
+    /** {@code user} : le compte avant sa suppression, qui porte encore son email. */
+    public void cleanup(User user, UserEvent.UserAccountDeletedEvent event) {
+        UserIdentifier userId = user.userId();
+        audit.requested(event.deletionId(), userId, event.deletedAt());
 
-    @Transactional
-    public void cleanup(String userId, String oldEmail, String deletionId, java.time.Instant deletedAt) {
-        java.time.Instant cutoff = deletedAt == null ? java.time.Instant.now() : deletedAt;
-        if (oldEmail != null && !oldEmail.isBlank()) {
-            String normalizedEmail = oldEmail.trim().toLowerCase(java.util.Locale.ROOT);
-            emailClaimPort.release(normalizedEmail, userId);
-            jdbcTemplate.update(
-                    "DELETE FROM user_login_code WHERE email = ? AND created_at < ?",
-                    normalizedEmail, java.sql.Timestamp.from(cutoff));
-            jdbcTemplate.update(
-                    "DELETE FROM account_deletion_code WHERE email = ? AND user_id = ?",
-                    normalizedEmail, userId);
+        emailClaims.release(user.email(), userId);
+        loginCodes.deleteByEmailCreatedBefore(user.email(), event.deletedAt());
+        deletionCodes.deleteByEmail(user.email());
+        accesses.revokeAll(userId);
+
+        List<String> erased = new ArrayList<>();
+        erased.add(userId.value());
+        for (UserReportThreadIdentifier threadId : reports.findThreadsInvolving(userId)) {
+            erased.add(threadId.value());
         }
-        jdbcTemplate.update(
-                "DELETE FROM user_report WHERE target_user_id = ? OR reporter_id = ?",
-                userId, userId);
-        jdbcTemplate.update(
-                "DELETE FROM user_social_providers_entry WHERE user_id = ?", userId);
-        accessRevocationService.revokeAll(userId);
-        jdbcTemplate.update("""
-                INSERT INTO account_deletion_audit
-                    (deletion_id, user_id, requested_at, status)
-                VALUES (?, ?, now(), 'REQUESTED')
-                ON CONFLICT (deletion_id) DO NOTHING
-                """, deletionId, userId);
-    }
+        reports.deleteInvolving(userId);
+        eventStore.eraseAggregates(erased);
 
-    /** Marque l'effacement identity terminé (les consommateurs Kafka restent asynchrones). */
-    @Transactional
-    public void markCompleted(String deletionId) {
-        jdbcTemplate.update("""
-                UPDATE account_deletion_audit
-                SET status = 'COMPLETED', completed_at = now()
-                WHERE deletion_id = ?
-                """, deletionId);
+        audit.completed(event.deletionId(), event.deletedAt());
     }
 }

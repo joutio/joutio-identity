@@ -1,16 +1,19 @@
 package com.joutio.identity.application.service;
 
+import com.joutio.identity.domain.event.UserEvent;
+import com.joutio.identity.domain.identifier.UserSuspensionIdentifier;
+import com.joutio.identity.domain.identifier.UserIdentifier;
 import com.joutio.identity.domain.model.AccountStatus;
-import com.joutio.identity.domain.model.User;
-import com.joutio.identity.domain.model.UserSuspension;
 import com.joutio.identity.domain.model.UserSuspensionReason;
 import com.joutio.identity.domain.port.out.UserRepositoryPort;
+import com.joutio.identity.domain.query.User;
+import com.joutio.identity.domain.query.UserSuspension;
+import com.joutio.identity.domain.port.out.AccessRevocationPort;
 import org.junit.jupiter.api.Test;
-import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -19,47 +22,48 @@ import static org.mockito.Mockito.when;
 
 class AccountAccessRevocationServiceTest {
 
-    private final JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
-    private final UserRepositoryPort repository = mock(UserRepositoryPort.class);
-    private final AccountAccessRevocationService service =
-            new AccountAccessRevocationService(jdbcTemplate, repository);
+    private static final UserIdentifier USER = new UserIdentifier("user-1");
+
+    private final UserRepositoryPort users = mock(UserRepositoryPort.class);
+    private final AccessRevocationPort accesses = mock(AccessRevocationPort.class);
+    private final AccountAccessRevocationService service = new AccountAccessRevocationService(users, accesses);
 
     @Test
     void activeAccount_isNotRevoked() {
-        when(repository.findById("user-1")).thenReturn(Optional.of(new User(
-                "user-1", "user@joutio.dev", Set.of(), Instant.now())));
+        when(users.findById(USER)).thenReturn(Optional.of(active()));
 
-        service.revokeIfCurrent("user-1", "s1");
+        service.revokeIfCurrent(USER, new UserSuspensionIdentifier("s1"));
 
-        verifyNoInteractions(jdbcTemplate);
+        verifyNoInteractions(accesses);
     }
 
     @Test
     void staleSuspension_isNotRevoked() {
-        when(repository.findById("user-1")).thenReturn(Optional.of(suspended("s2")));
+        when(users.findById(USER)).thenReturn(Optional.of(suspended("s2")));
 
-        service.revokeIfCurrent("user-1", "s1");
+        service.revokeIfCurrent(USER, new UserSuspensionIdentifier("s1"));
 
-        verifyNoInteractions(jdbcTemplate);
+        verifyNoInteractions(accesses);
     }
 
     @Test
-    void currentSuspension_revokesSessionsAndAuthorizations() {
-        when(repository.findById("user-1")).thenReturn(Optional.of(suspended("s1")));
+    void currentSuspension_revokesAllAccesses() {
+        when(users.findById(USER)).thenReturn(Optional.of(suspended("s1")));
 
-        service.revokeIfCurrent("user-1", "s1");
+        service.revokeIfCurrent(USER, new UserSuspensionIdentifier("s1"));
 
-        verify(jdbcTemplate).update(
-                "DELETE FROM spring_session WHERE principal_name = ?", "user-1");
-        verify(jdbcTemplate).update(
-                "DELETE FROM oauth2_authorization WHERE principal_name = ?", "user-1");
+        verify(accesses).revokeAll(USER);
     }
 
     private static User suspended(String suspensionId) {
         Instant now = Instant.now();
-        return new User(
-                "user-1", "user@joutio.dev", Set.of(), now, AccountStatus.SUSPENDED,
-                new UserSuspension(suspensionId, UserSuspensionReason.SPAM, null, "admin-1",
-                        now, null, null, null, null, null), null);
+        UserSuspension suspension = new UserSuspension(new UserSuspensionIdentifier(suspensionId),
+                UserSuspensionReason.SPAM, null, new UserIdentifier("admin-1"), now, now.plusSeconds(3600),
+                null, null, null, null);
+        return active().toBuilder().status(AccountStatus.SUSPENDED).suspensions(List.of(suspension)).build();
+    }
+
+    private static User active() {
+        return User.registered(new UserEvent.UserRegisteredEvent(USER, "user@joutio.dev", null, Instant.now()), 0);
     }
 }
