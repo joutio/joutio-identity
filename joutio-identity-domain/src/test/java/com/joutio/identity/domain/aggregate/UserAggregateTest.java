@@ -14,12 +14,15 @@ import com.joutio.identity.domain.model.SocialProvider;
 import com.joutio.identity.domain.model.SuspensionReinstatementReason;
 import com.joutio.identity.domain.model.TermsVersion;
 import com.joutio.identity.domain.model.UserSuspensionReason;
+import com.joutio.identity.domain.port.out.EmailClaimPort;
 import com.joutio.microservice.core.domain.constant.JoutioConstants;
 import org.axonframework.test.aggregate.AggregateTestFixture;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.HashSet;
+import java.util.Set;
 
 class UserAggregateTest {
 
@@ -34,6 +37,22 @@ class UserAggregateTest {
     private static final ModerationNote NOTE = new ModerationNote("note");
 
     private final AggregateTestFixture<UserAggregate> fixture = new AggregateTestFixture<>(UserAggregate.class);
+    private final Set<EmailAddress> claimedEmails = new HashSet<>();
+
+    UserAggregateTest() {
+        EmailClaimPort emailClaims = new EmailClaimPort() {
+            @Override
+            public boolean claim(EmailAddress email, UserIdentifier userId) {
+                return claimedEmails.add(email);
+            }
+
+            @Override
+            public void release(EmailAddress email, UserIdentifier userId) {
+                claimedEmails.remove(email);
+            }
+        };
+        fixture.registerInjectableResource(emailClaims);
+    }
 
     // ── Inscription, providers ──
 
@@ -42,6 +61,15 @@ class UserAggregateTest {
         fixture.givenNoPriorActivity()
                 .when(new UserCommand.RegisterUserCommand(USER, EMAIL, SocialProvider.GOOGLE, NOW))
                 .expectEvents(new UserEvent.UserRegisteredEvent(USER, EMAIL, SocialProvider.GOOGLE, NOW));
+    }
+
+    @Test
+    void register_withAnEmailAlreadyClaimed_isRejected() {
+        claimedEmails.add(EMAIL);
+        fixture.givenNoPriorActivity()
+                .when(new UserCommand.RegisterUserCommand(USER, EMAIL, null, NOW))
+                .expectNoEvents()
+                .expectException(UserProblems.UserAlreadyExistsProblem.class);
     }
 
     @Test

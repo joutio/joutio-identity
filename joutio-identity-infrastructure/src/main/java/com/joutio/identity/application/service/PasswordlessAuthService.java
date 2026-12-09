@@ -8,12 +8,12 @@ import com.joutio.identity.domain.model.EmailAddress;
 import com.joutio.identity.domain.model.LoginCode;
 import com.joutio.identity.domain.model.LoginCodeRules;
 import com.joutio.identity.domain.port.in.PasswordlessAuthUseCase;
-import com.joutio.identity.domain.port.in.UserCommandUseCase;
 import com.joutio.identity.domain.port.out.EmailSenderPort;
 import com.joutio.identity.domain.port.out.LoginCodeRepositoryPort;
 import com.joutio.identity.domain.port.out.UserRepositoryPort;
 import com.joutio.identity.domain.query.User;
 import com.joutio.microservice.core.domain.constant.JoutioConstants;
+import org.axonframework.commandhandling.gateway.CommandGateway;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -42,7 +42,7 @@ public class PasswordlessAuthService implements PasswordlessAuthUseCase {
     private final LoginCodeRepositoryPort loginCodes;
     private final EmailSenderPort emailSender;
     private final UserRepositoryPort users;
-    private final UserCommandUseCase userCommands;
+    private final CommandGateway commands;
     private final PasswordEncoder passwordEncoder;
     private final RegisteredUserWaiter registeredUserWaiter;
     private final LoginCodeSettings settings;
@@ -51,14 +51,14 @@ public class PasswordlessAuthService implements PasswordlessAuthUseCase {
     public PasswordlessAuthService(LoginCodeRepositoryPort loginCodes,
                                    EmailSenderPort emailSender,
                                    UserRepositoryPort users,
-                                   UserCommandUseCase userCommands,
+                                   CommandGateway commands,
                                    PasswordEncoder passwordEncoder,
                                    RegisteredUserWaiter registeredUserWaiter,
                                    LoginCodeSettings settings) {
         this.loginCodes = loginCodes;
         this.emailSender = emailSender;
         this.users = users;
-        this.userCommands = userCommands;
+        this.commands = commands;
         this.passwordEncoder = passwordEncoder;
         this.registeredUserWaiter = registeredUserWaiter;
         this.settings = settings;
@@ -141,7 +141,7 @@ public class PasswordlessAuthService implements PasswordlessAuthUseCase {
     private UserIdentifier register(EmailAddress email, Instant now) {
         UserIdentifier userId = new UserIdentifier(UUID.randomUUID().toString());
         try {
-            userCommands.register(new UserCommand.RegisterUserCommand(userId, email, null, now)).join();
+            commands.send(new UserCommand.RegisterUserCommand(userId, email, null, now)).join();
             registeredUserWaiter.awaitReadable(userId);
             return userId;
         } catch (CompletionException exception) {

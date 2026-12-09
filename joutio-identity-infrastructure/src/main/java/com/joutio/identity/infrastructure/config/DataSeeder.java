@@ -3,12 +3,12 @@ package com.joutio.identity.infrastructure.config;
 import com.joutio.identity.domain.model.EmailAddress;
 import com.joutio.identity.domain.command.UserCommand;
 import com.joutio.identity.domain.identifier.UserIdentifier;
-import com.joutio.identity.domain.port.in.UserCommandUseCase;
 import com.joutio.identity.domain.port.out.UserRepositoryPort;
 import java.time.Instant;
 import com.joutio.microservice.core.domain.constant.JoutioConstants;
 import com.joutio.identity.infrastructure.properties.AppProperties;
 import com.joutio.microservice.core.domain.constant.JoutioConstants;
+import org.axonframework.commandhandling.gateway.CommandGateway;
 import org.axonframework.modelling.command.AggregateStreamCreationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -29,14 +29,14 @@ import java.util.concurrent.CompletionException;
 public class DataSeeder implements CommandLineRunner {
 
     private static final Logger logger = LoggerFactory.getLogger(DataSeeder.class);
-    private final UserCommandUseCase userCommands;
+    private final CommandGateway commands;
     private final UserRepositoryPort users;
     private final boolean seedDataEnabled;
 
-    public DataSeeder(UserCommandUseCase userCommands,
+    public DataSeeder(CommandGateway commands,
                       UserRepositoryPort users,
                       AppProperties properties) {
-        this.userCommands = userCommands;
+        this.commands = commands;
         this.users = users;
         this.seedDataEnabled = properties.seedData().enabled();
     }
@@ -71,7 +71,7 @@ public class DataSeeder implements CommandLineRunner {
                     new EmailAddress(JoutioConstants.SYSTEM_USER_EMAIL),
                     null,
                     Instant.now());
-            userCommands.register(command).join();
+            commands.send(command).join();
             logger.info("✓ System user created: {}", userId);
         } catch (CompletionException exception) {
             if (isAggregateAlreadyExists(exception)) {

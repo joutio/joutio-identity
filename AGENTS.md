@@ -27,8 +27,9 @@ profil vit dans `joutio-player`.
   agrégats ne gardent que les règles de permission et de transition. Sérialisés par leur valeur (jmolecules-jackson) :
   le JSON ne change pas.
 - Les commandes portent l'heure et les identifiants (`suspensionId`, `premiumId`, `deletionId`) préparés par l'appelant.
-  L'unicité de l'email est hors de l'agrégat : `UserCommandService` réserve l'email (`EmailClaimPort`) avant
-  `RegisterUserCommand` et le rend si la commande échoue.
+  L'unicité de l'email : le handler d'inscription de `UserAggregate` reçoit `EmailClaimPort` (`@AggregatePort`, table
+  `email_claim`) et réserve l'email dans la transaction de la commande ; un échec l'annule. Les services
+  d'authentification et le seed envoient les commandes par le `CommandGateway`.
 - Aucune dépendance sortante vers un autre service.
 
 ## Authentification

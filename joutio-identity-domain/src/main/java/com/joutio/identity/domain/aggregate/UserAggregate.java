@@ -12,6 +12,7 @@ import com.joutio.identity.domain.model.BirthDateRules;
 import com.joutio.identity.domain.model.SocialProvider;
 import com.joutio.identity.domain.model.EmailAddress;
 import com.joutio.identity.domain.model.TermsVersion;
+import com.joutio.identity.domain.port.out.EmailClaimPort;
 import com.joutio.microservice.core.domain.constant.JoutioConstants;
 import org.axonframework.commandhandling.CommandHandler;
 import org.axonframework.eventsourcing.EventSourcingHandler;
@@ -53,8 +54,13 @@ public class UserAggregate implements AggregateRoot<UserAggregate, UserIdentifie
         return userId;
     }
 
+    /** Réserve l'email, unique parmi les comptes, puis inscrit le compte. */
     @CommandHandler
-    public UserAggregate(UserCommand.RegisterUserCommand command) {
+    public UserAggregate(UserCommand.RegisterUserCommand command, EmailClaimPort emailClaims) {
+        boolean claimed = emailClaims.claim(command.email(), command.userId());
+        if (!claimed) {
+            throw new UserProblems.UserAlreadyExistsProblem(command.userId(), command.email().value());
+        }
         AggregateLifecycle.apply(new UserEvent.UserRegisteredEvent(
                 command.userId(),
                 command.email(),

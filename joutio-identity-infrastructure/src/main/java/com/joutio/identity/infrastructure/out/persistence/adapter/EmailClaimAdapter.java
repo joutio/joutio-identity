@@ -10,8 +10,12 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
 
 import java.time.Instant;
+import java.util.Optional;
 
-/** Insertion immédiate ({@code saveAndFlush}) : la contrainte unique tranche dans l'appel, pas au commit. */
+/**
+ * Insertion immédiate ({@code saveAndFlush}) dans la transaction de la commande : la contrainte unique tranche dans
+ * l'appel, et la réservation disparaît si l'inscription échoue. Déjà réservé au même compte : accepté (seed rejoué).
+ */
 @Component
 @SecondaryAdapter
 public class EmailClaimAdapter implements EmailClaimPort {
@@ -24,6 +28,10 @@ public class EmailClaimAdapter implements EmailClaimPort {
 
     @Override
     public boolean claim(EmailAddress email, UserIdentifier userId) {
+        Optional<EmailClaimJpaEntity> existing = claims.findById(email.value());
+        if (existing.isPresent()) {
+            return existing.get().getUserId().equals(userId.value());
+        }
         EmailClaimJpaEntity claim = new EmailClaimJpaEntity();
         claim.setEmail(email.value());
         claim.setUserId(userId.value());

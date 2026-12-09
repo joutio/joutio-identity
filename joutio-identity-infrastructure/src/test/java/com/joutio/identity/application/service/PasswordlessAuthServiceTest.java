@@ -3,10 +3,10 @@ package com.joutio.identity.application.service;
 import com.joutio.identity.domain.model.EmailAddress;
 import com.joutio.identity.application.config.LoginCodeSettings;
 import com.joutio.identity.domain.model.LoginCode;
-import com.joutio.identity.domain.port.in.UserCommandUseCase;
 import com.joutio.identity.domain.port.out.EmailSenderPort;
 import com.joutio.identity.domain.port.out.UserRepositoryPort;
 import com.joutio.identity.domain.port.out.LoginCodeRepositoryPort;
+import org.axonframework.commandhandling.gateway.CommandGateway;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -94,7 +94,7 @@ class PasswordlessAuthServiceTest {
         when(loginCodes.findByEmail(any())).thenReturn(Optional.empty());
         LoginCodeSettings settings = new LoginCodeSettings("", domain, code);
         return new PasswordlessAuthService(loginCodes, emailSender,
-                mock(UserRepositoryPort.class), mock(UserCommandUseCase.class),
+                mock(UserRepositoryPort.class), mock(CommandGateway.class),
                 PLAIN, mock(RegisteredUserWaiter.class), settings);
     }
 }

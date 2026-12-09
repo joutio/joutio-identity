@@ -5,9 +5,9 @@ import com.joutio.identity.domain.exception.UserProblems;
 import com.joutio.identity.domain.identifier.UserIdentifier;
 import com.joutio.identity.domain.model.EmailAddress;
 import com.joutio.identity.domain.model.SocialProvider;
-import com.joutio.identity.domain.port.in.UserCommandUseCase;
 import com.joutio.identity.domain.port.out.UserRepositoryPort;
 import com.joutio.identity.domain.query.User;
+import org.axonframework.commandhandling.gateway.CommandGateway;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.jmolecules.ddd.annotation.Service;
@@ -29,14 +29,14 @@ public class SocialUserService {
     private static final Logger logger = LoggerFactory.getLogger(SocialUserService.class);
 
     private final UserRepositoryPort users;
-    private final UserCommandUseCase userCommands;
+    private final CommandGateway commands;
     private final RegisteredUserWaiter registeredUserWaiter;
 
     public SocialUserService(UserRepositoryPort users,
-                             UserCommandUseCase userCommands,
+                             CommandGateway commands,
                              RegisteredUserWaiter registeredUserWaiter) {
         this.users = users;
-        this.userCommands = userCommands;
+        this.commands = commands;
         this.registeredUserWaiter = registeredUserWaiter;
     }
 
@@ -59,7 +59,7 @@ public class SocialUserService {
         logger.info("Creating new user from social provider: provider={}", provider);
         UserIdentifier userId = new UserIdentifier(UUID.randomUUID().toString());
         try {
-            userCommands.register(new UserCommand.RegisterUserCommand(userId, email, provider, now)).join();
+            commands.send(new UserCommand.RegisterUserCommand(userId, email, provider, now)).join();
             registeredUserWaiter.awaitReadable(userId);
             return users.findById(userId).orElseThrow();
         } catch (RuntimeException exception) {
@@ -82,7 +82,7 @@ public class SocialUserService {
 
     private void link(UserIdentifier userId, SocialProvider provider, Instant now) {
         try {
-            userCommands.linkSocialProvider(new UserCommand.LinkSocialProviderCommand(userId, provider, now)).join();
+            commands.send(new UserCommand.LinkSocialProviderCommand(userId, provider, now)).join();
         } catch (RuntimeException exception) {
             logger.warn("Failed to link provider {} to user {}: {}", provider, userId, exception.getMessage());
         }

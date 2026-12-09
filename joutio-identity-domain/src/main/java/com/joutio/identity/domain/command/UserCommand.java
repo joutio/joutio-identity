@@ -24,8 +24,8 @@ public sealed interface UserCommand {
     UserIdentifier userId();
 
     /**
-     * Inscription, sociale si {@code provider} est renseigné. L'unicité de l'email est réservée par l'appelant avant
-     * l'envoi ({@code EmailClaimPort}).
+     * Inscription, sociale si {@code provider} est renseigné ; refusée si l'email est déjà réservé
+     * ({@code EmailClaimPort}, {@code UserAlreadyExistsProblem}).
      */
     @Command
     record RegisterUserCommand(
