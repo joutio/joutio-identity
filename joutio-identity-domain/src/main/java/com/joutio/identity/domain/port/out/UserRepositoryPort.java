@@ -1,5 +1,6 @@
 package com.joutio.identity.domain.port.out;
 
+import com.joutio.identity.domain.model.EmailAddress;
 import com.joutio.identity.domain.identifier.UserIdentifier;
 import com.joutio.identity.domain.query.AdminUser;
 import com.joutio.identity.domain.query.User;
@@ -20,7 +21,7 @@ public interface UserRepositoryPort {
     Optional<User> findById(UserIdentifier userId);
 
     /** Le compte non supprimé qui porte cet email. */
-    Optional<User> findByEmail(String email);
+    Optional<User> findByEmail(EmailAddress email);
 
     boolean existsById(UserIdentifier userId);
 

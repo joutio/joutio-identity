@@ -58,7 +58,7 @@ public class OAuth2UserServiceImpl extends OidcUserService {
 
         try {
             User user = socialUserService.resolveOrCreate(email, socialProvider);
-            return principal(user.userId().value(), user.email(), oidcUser, attributes);
+            return principal(user.userId().value(), user.email().value(), oidcUser, attributes);
         } catch (UserProblems.AccountSuspendedProblem exception) {
             Object userId = exception.getContext() == null ? null : exception.getContext().get("userId");
             logger.warn("OAuth2 login refused for suspended user: userId={}", userId);

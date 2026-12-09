@@ -1,5 +1,9 @@
 package com.joutio.identity.infrastructure.out.persistence.mapper;
 
+import org.jspecify.annotations.Nullable;
+import com.joutio.identity.domain.model.TermsVersion;
+import com.joutio.identity.domain.model.ModerationNote;
+import com.joutio.identity.domain.model.EmailAddress;
 import com.joutio.identity.domain.identifier.UserIdentifier;
 import com.joutio.identity.domain.identifier.UserPremiumIdentifier;
 import com.joutio.identity.domain.identifier.UserSuspensionIdentifier;
@@ -37,14 +41,14 @@ public final class UserJpaEntityMapper {
                 .toList();
         return User.builder()
                 .userId(new UserIdentifier(entity.getUserId()))
-                .email(entity.getEmail())
+                .email(new EmailAddress(entity.getEmail()))
                 .linkedSocialAccounts(entity.getLinkedSocialAccounts())
                 .createdAt(entity.getCreatedAt())
                 .status(AccountStatus.valueOf(entity.getStatus()))
                 .suspensions(suspensions)
                 .premiums(premiums)
                 .birthDate(entity.getBirthDate())
-                .termsVersion(entity.getTermsVersion())
+                .termsVersion(termsVersion(entity.getTermsVersion()))
                 .termsAcceptedAt(entity.getTermsAcceptedAt())
                 .version(entity.getVersion())
                 .build();
@@ -54,7 +58,7 @@ public final class UserJpaEntityMapper {
         boolean protectedAccount = JoutioConstants.SYSTEM_USER_ID.equals(entity.getUserId());
         return new AdminUser(
                 new UserIdentifier(entity.getUserId()),
-                entity.getEmail(),
+                new EmailAddress(entity.getEmail()),
                 AccountStatus.valueOf(entity.getStatus()),
                 entity.getSuspendedUntil(),
                 entity.getCreatedAt(),
@@ -70,7 +74,7 @@ public final class UserJpaEntityMapper {
      */
     public static void write(User user, UserJpaEntity entity) {
         entity.setUserId(user.userId().value());
-        entity.setEmail(user.email());
+        entity.setEmail(user.email().value());
         entity.setLinkedSocialAccounts(new HashSet<>(user.linkedSocialAccounts()));
         entity.setCreatedAt(user.createdAt());
         entity.setStatus(user.status().name());
@@ -78,7 +82,7 @@ public final class UserJpaEntityMapper {
         writeSuspensions(user.suspensions(), entity);
         writePremiums(user.premiums(), entity);
         entity.setBirthDate(user.birthDate());
-        entity.setTermsVersion(user.termsVersion());
+        entity.setTermsVersion(text(user.termsVersion()));
         entity.setTermsAcceptedAt(user.termsAcceptedAt());
         entity.setVersion(user.version());
     }
@@ -91,14 +95,14 @@ public final class UserJpaEntityMapper {
         return new UserSuspension(
                 new UserSuspensionIdentifier(row.getSuspensionId()),
                 row.getReason(),
-                row.getNote(),
+                note(row.getNote()),
                 new UserIdentifier(row.getSuspendedBy()),
                 row.getSuspendedAt(),
                 row.getSuspendedUntil(),
                 row.getReinstatedAt(),
                 reinstatedBy,
                 row.getReinstatementReason(),
-                row.getReinstatementNote());
+                note(row.getReinstatementNote()));
     }
 
     private static UserPremium toPremium(UserPremiumJpaEntity row) {
@@ -114,7 +118,7 @@ public final class UserJpaEntityMapper {
                 row.getGrantedAt(),
                 row.getRevokedAt(),
                 revokedBy,
-                row.getRevocationNote());
+                note(row.getRevocationNote()));
     }
 
     private static void writeSuspensions(List<UserSuspension> suspensions, UserJpaEntity entity) {
@@ -126,7 +130,7 @@ public final class UserJpaEntityMapper {
                     new UserSuspensionJpaEntity());
             row.setSuspensionId(suspension.suspensionId().value());
             row.setReason(suspension.reason());
-            row.setNote(suspension.note());
+            row.setNote(text(suspension.note()));
             row.setSuspendedBy(suspension.suspendedBy().value());
             row.setSuspendedAt(suspension.suspendedAt());
             row.setSuspendedUntil(suspension.suspendedUntil());
@@ -137,7 +141,7 @@ public final class UserJpaEntityMapper {
                 row.setReinstatedBy(suspension.reinstatedBy().value());
             }
             row.setReinstatementReason(suspension.reinstatementReason());
-            row.setReinstatementNote(suspension.reinstatementNote());
+            row.setReinstatementNote(text(suspension.reinstatementNote()));
             entity.getSuspensions().add(row);
         }
     }
@@ -159,8 +163,36 @@ public final class UserJpaEntityMapper {
             } else {
                 row.setRevokedBy(premium.revokedBy().value());
             }
-            row.setRevocationNote(premium.revocationNote());
+            row.setRevocationNote(text(premium.revocationNote()));
             entity.getPremiums().add(row);
         }
+    }
+
+    private static @Nullable ModerationNote note(@Nullable String value) {
+        if (value == null) {
+            return null;
+        }
+        return new ModerationNote(value);
+    }
+
+    private static @Nullable TermsVersion termsVersion(@Nullable String value) {
+        if (value == null) {
+            return null;
+        }
+        return new TermsVersion(value);
+    }
+
+    private static @Nullable String text(@Nullable ModerationNote note) {
+        if (note == null) {
+            return null;
+        }
+        return note.value();
+    }
+
+    private static @Nullable String text(@Nullable TermsVersion version) {
+        if (version == null) {
+            return null;
+        }
+        return version.value();
     }
 }

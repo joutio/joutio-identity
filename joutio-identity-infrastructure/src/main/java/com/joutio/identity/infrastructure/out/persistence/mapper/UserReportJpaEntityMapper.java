@@ -1,5 +1,9 @@
 package com.joutio.identity.infrastructure.out.persistence.mapper;
 
+import org.jspecify.annotations.Nullable;
+import com.joutio.identity.domain.model.UserReportReasons;
+import com.joutio.identity.domain.model.ReportComment;
+import com.joutio.identity.domain.model.ModerationNote;
 import com.joutio.identity.domain.identifier.GameIdentifier;
 import com.joutio.identity.domain.identifier.UserIdentifier;
 import com.joutio.identity.domain.identifier.UserReportIdentifier;
@@ -30,8 +34,8 @@ public final class UserReportJpaEntityMapper {
                 .threadId(new UserReportThreadIdentifier(entity.getThreadId()))
                 .targetUserId(new UserIdentifier(entity.getTargetUserId()))
                 .reporterId(new UserIdentifier(entity.getReporterId()))
-                .reasons(entity.getReasons())
-                .comment(entity.getComment())
+                .reasons(new UserReportReasons(entity.getReasons()))
+                .comment(comment(entity.getComment()))
                 .context(entity.getContext())
                 .gameId(gameId)
                 .snapshot(new UserReportSnapshot(entity.getTargetPseudonym(), entity.getTargetAvatarOptions()))
@@ -39,7 +43,7 @@ public final class UserReportJpaEntityMapper {
                 .createdAt(entity.getCreatedAt())
                 .reviewedBy(reviewedBy)
                 .reviewedAt(entity.getReviewedAt())
-                .resolutionNote(entity.getResolutionNote())
+                .resolutionNote(note(entity.getResolutionNote()))
                 .build();
     }
 
@@ -49,8 +53,10 @@ public final class UserReportJpaEntityMapper {
         entity.setThreadId(report.threadId().value());
         entity.setTargetUserId(report.targetUserId().value());
         entity.setReporterId(report.reporterId().value());
-        entity.setReasons(new HashSet<>(report.reasons()));
-        entity.setComment(report.comment());
+        entity.setReasons(new HashSet<>(report.reasons().values()));
+        if (report.comment() != null) {
+            entity.setComment(report.comment().value());
+        }
         entity.setContext(report.context());
         if (report.gameId() != null) {
             entity.setGameId(report.gameId().value());
@@ -63,7 +69,23 @@ public final class UserReportJpaEntityMapper {
             entity.setReviewedBy(report.reviewedBy().value());
         }
         entity.setReviewedAt(report.reviewedAt());
-        entity.setResolutionNote(report.resolutionNote());
+        if (report.resolutionNote() != null) {
+            entity.setResolutionNote(report.resolutionNote().value());
+        }
         return entity;
+    }
+
+    private static @Nullable ReportComment comment(@Nullable String value) {
+        if (value == null) {
+            return null;
+        }
+        return new ReportComment(value);
+    }
+
+    private static @Nullable ModerationNote note(@Nullable String value) {
+        if (value == null) {
+            return null;
+        }
+        return new ModerationNote(value);
     }
 }

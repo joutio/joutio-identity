@@ -1,8 +1,10 @@
 package com.joutio.identity.application.service;
 
+import com.joutio.identity.application.config.LoginCodeSettings;
 import com.joutio.identity.domain.command.UserCommand;
 import com.joutio.identity.domain.exception.UserProblems;
 import com.joutio.identity.domain.identifier.UserIdentifier;
+import com.joutio.identity.domain.model.EmailAddress;
 import com.joutio.identity.domain.model.LoginCode;
 import com.joutio.identity.domain.model.LoginCodeRules;
 import com.joutio.identity.domain.port.in.PasswordlessAuthUseCase;
@@ -15,12 +17,12 @@ import com.joutio.microservice.core.domain.constant.JoutioConstants;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.stereotype.Service;
+import org.jmolecules.ddd.annotation.Service;
+import org.springframework.stereotype.Component;
 
 import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletionException;
@@ -32,6 +34,7 @@ import java.util.concurrent.CompletionException;
  * éligibles. Le premier login crée le compte.</p>
  */
 @Service
+@Component
 public class PasswordlessAuthService implements PasswordlessAuthUseCase {
 
     private static final Logger logger = LoggerFactory.getLogger(PasswordlessAuthService.class);
@@ -67,8 +70,8 @@ public class PasswordlessAuthService implements PasswordlessAuthUseCase {
 
     @Override
     public void requestCode(String email) {
-        String normalized = normalize(email);
-        if (JoutioConstants.SYSTEM_USER_EMAIL.equalsIgnoreCase(normalized)) {
+        EmailAddress normalized = new EmailAddress(email);
+        if (JoutioConstants.SYSTEM_USER_EMAIL.equalsIgnoreCase(normalized.value())) {
             logger.info("Login code requested for the system account - ignored");
             return;
         }
@@ -107,17 +110,17 @@ public class PasswordlessAuthService implements PasswordlessAuthUseCase {
 
     @Override
     public AuthenticatedUser verifyCode(String email, String code) {
-        String normalized = normalize(email);
+        EmailAddress normalized = new EmailAddress(email);
         Instant now = Instant.now();
 
         LoginCode loginCode = loginCodes.findByEmail(normalized)
-                .orElseThrow(() -> new UserProblems.InvalidLoginCodeProblem(normalized));
+                .orElseThrow(() -> new UserProblems.InvalidLoginCodeProblem(normalized.value()));
         if (!loginCode.isActive(now) || !loginCode.hasAttemptsLeft()) {
-            throw new UserProblems.InvalidLoginCodeProblem(normalized);
+            throw new UserProblems.InvalidLoginCodeProblem(normalized.value());
         }
         if (code == null || !passwordEncoder.matches(code, loginCode.codeHash())) {
             loginCodes.save(loginCode.withFailedAttempt());
-            throw new UserProblems.InvalidLoginCodeProblem(normalized);
+            throw new UserProblems.InvalidLoginCodeProblem(normalized.value());
         }
         loginCodes.save(loginCode.consume(now));
 
@@ -135,7 +138,7 @@ public class PasswordlessAuthService implements PasswordlessAuthUseCase {
     }
 
     /** Inscrit le compte ; sur une inscription concurrente (sociale), rend le compte déjà créé. */
-    private UserIdentifier register(String email, Instant now) {
+    private UserIdentifier register(EmailAddress email, Instant now) {
         UserIdentifier userId = new UserIdentifier(UUID.randomUUID().toString());
         try {
             userCommands.register(new UserCommand.RegisterUserCommand(userId, email, null, now)).join();
@@ -163,12 +166,5 @@ public class PasswordlessAuthService implements PasswordlessAuthUseCase {
         int bound = (int) Math.pow(10, LoginCodeRules.CODE_LENGTH);
         int value = secureRandom.nextInt(bound);
         return String.format("%0" + LoginCodeRules.CODE_LENGTH + "d", value);
-    }
-
-    private static String normalize(String email) {
-        if (email == null || email.isBlank()) {
-            throw new UserProblems.InvalidEmailFormatProblem(UserProblems.UNKNOWN_USER, email);
-        }
-        return email.trim().toLowerCase(Locale.ROOT);
     }
 }

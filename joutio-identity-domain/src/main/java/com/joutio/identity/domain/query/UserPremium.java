@@ -1,5 +1,6 @@
 package com.joutio.identity.domain.query;
 
+import com.joutio.identity.domain.model.ModerationNote;
 import com.joutio.identity.domain.identifier.UserIdentifier;
 import com.joutio.identity.domain.identifier.UserPremiumIdentifier;
 import com.joutio.identity.domain.model.PremiumRules;
@@ -22,10 +23,10 @@ public record UserPremium(
         Instant grantedAt,
         @Nullable Instant revokedAt,
         @Nullable UserIdentifier revokedBy,
-        @Nullable String revocationNote
+        @Nullable ModerationNote revocationNote
 ) {
 
-    public UserPremium revoked(Instant at, UserIdentifier by, @Nullable String note) {
+    public UserPremium revoked(Instant at, UserIdentifier by, @Nullable ModerationNote note) {
         return new UserPremium(premiumId, source, premiumUntil, grantedBy, grantedAt, at, by, note);
     }
 

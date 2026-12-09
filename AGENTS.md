@@ -16,11 +16,16 @@ profil vit dans `joutio-player`.
 - Service au [standard](../../docs/backend/standard-service.md) (ADR 0004). Agrégats, à l'état minimal de leurs
   invariants (jamais le record servi), événements en faits (seulement ce qui change) :
   - `UserAggregate` (`UserIdentifier`) : inscription, providers liés, date de naissance, CGU, Premium, suspension,
-    suppression. Historiques en entités, dans des `Map` de la racine : `UserSuspensionEntity`
-    (`UserSuspensionIdentifier`) et `UserPremiumEntity` (`UserPremiumIdentifier`). Les connexions ne sont pas des
-    faits du compte (la présence vit dans player) ;
+    suppression. Historiques en entités, dans des `List` de la racine (la dernière est la courante) :
+    `UserSuspensionEntity` (`UserSuspensionIdentifier`) et `UserPremiumEntity` (`UserPremiumIdentifier`). Les
+    connexions ne sont pas des faits du compte (la présence vit dans player) ;
   - `UserReportThreadAggregate` (`UserReportThreadIdentifier.between(cible, signalant)`) : un fil par paire,
-    signalements en `UserReportEntity` dans une `Map` de la racine, un seul `OPEN` à la fois.
+    signalements en `UserReportEntity` dans une `List` de la racine, un seul `OPEN` à la fois.
+- Value objects (`domain/model`), qui se valident à la construction : `EmailAddress` (sans espaces, en minuscules,
+  seule normalisation de l'email du service), `TermsVersion` (32 caractères), `ModerationNote` (500,
+  `urn:joutio:moderation:noteEmpty|noteTooLong`), `ReportComment` (500), `UserReportReasons` (au moins une). Les
+  agrégats ne gardent que les règles de permission et de transition. Sérialisés par leur valeur (jmolecules-jackson) :
+  le JSON ne change pas.
 - Les commandes portent l'heure et les identifiants (`suspensionId`, `premiumId`, `deletionId`) préparés par l'appelant.
   L'unicité de l'email est hors de l'agrégat : `UserCommandService` réserve l'email (`EmailClaimPort`) avant
   `RegisterUserCommand` et le rend si la commande échoue.
@@ -73,7 +78,7 @@ OIDC    /oauth2/{authorize,token,jwks,revoke,introspect}, /.well-known/openid-co
 - **Suspension** (`SuspendUserCommand`, `ReinstateUserCommand`) :
   - décision exclusivement admin, double suspension refusée, réintégration idempotente ;
   - une échéance passée vaut actif à la lecture (`AccountStatusRules`), avant même que
-    `SuspensionExpirySweeper` réintègre ;
+    `SuspensionExpirySweeper` (`SuspensionExpiryService`) réintègre ;
   - à la suspension : sessions (`AccessRevocationAdapter`, seul `JdbcTemplate` du service : tables du framework) `AUTH_TX` et autorisations OAuth2 supprimées, OTP, social et refresh
     refusés (`invalid_grant account_suspended`), email envoyé (la note reste interne).
 - **Premium** (`GrantPremiumCommand`, `RevokePremiumCommand`) :

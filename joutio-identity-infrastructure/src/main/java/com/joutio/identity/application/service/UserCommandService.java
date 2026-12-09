@@ -5,7 +5,8 @@ import com.joutio.identity.domain.exception.UserProblems;
 import com.joutio.identity.domain.port.in.UserCommandUseCase;
 import com.joutio.identity.domain.port.out.EmailClaimPort;
 import org.axonframework.commandhandling.gateway.CommandGateway;
-import org.springframework.stereotype.Service;
+import org.jmolecules.ddd.annotation.Service;
+import org.springframework.stereotype.Component;
 
 import java.util.concurrent.CompletableFuture;
 
@@ -14,6 +15,7 @@ import java.util.concurrent.CompletableFuture;
  * commande ; la réservation est rendue si la commande échoue.
  */
 @Service
+@Component
 public class UserCommandService implements UserCommandUseCase {
 
     private final CommandGateway commands;
@@ -29,7 +31,7 @@ public class UserCommandService implements UserCommandUseCase {
         boolean claimed = emailClaims.claim(command.email(), command.userId());
         if (!claimed) {
             return CompletableFuture.failedFuture(
-                    new UserProblems.UserAlreadyExistsProblem(command.userId(), command.email()));
+                    new UserProblems.UserAlreadyExistsProblem(command.userId(), command.email().value()));
         }
         CompletableFuture<Object> sent = commands.send(command);
         return sent.whenComplete((result, error) -> {

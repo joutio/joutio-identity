@@ -8,6 +8,7 @@ import com.joutio.identity.domain.identifier.UserReportIdentifier;
 import com.joutio.identity.domain.identifier.UserReportThreadIdentifier;
 import com.joutio.identity.domain.model.UserReportContext;
 import com.joutio.identity.domain.model.UserReportReason;
+import com.joutio.identity.domain.model.UserReportReasons;
 import com.joutio.identity.domain.model.UserReportResolution;
 import com.joutio.identity.domain.model.UserReportResult;
 import com.joutio.identity.domain.model.UserReportSnapshot;
@@ -30,6 +31,7 @@ class UserReportThreadAggregateTest {
     private static final UserReportIdentifier REPORT_1 = new UserReportIdentifier("report-1");
     private static final UserReportIdentifier REPORT_2 = new UserReportIdentifier("report-2");
     private static final UserReportSnapshot SNAPSHOT = new UserReportSnapshot("Target", "{}");
+    private static final UserReportReasons REASONS = new UserReportReasons(Set.of(UserReportReason.SPAM));
     private static final Instant NOW = Instant.parse("2026-01-01T00:00:00Z");
 
     private final AggregateTestFixture<UserReportThreadAggregate> fixture =
@@ -91,11 +93,11 @@ class UserReportThreadAggregateTest {
 
     private static UserReportCommand.ReportUserCommand report(UserReportIdentifier reportId, UserIdentifier reporter) {
         return new UserReportCommand.ReportUserCommand(THREAD, reportId, TARGET, reporter,
-                Set.of(UserReportReason.SPAM), null, UserReportContext.PROFILE, null, SNAPSHOT, NOW);
+                REASONS, null, UserReportContext.PROFILE, null, SNAPSHOT, NOW);
     }
 
     private static UserReportEvent.UserReportedEvent reported(UserReportIdentifier reportId) {
         return new UserReportEvent.UserReportedEvent(THREAD, reportId, TARGET, REPORTER,
-                Set.of(UserReportReason.SPAM), null, UserReportContext.PROFILE, null, SNAPSHOT, NOW);
+                REASONS, null, UserReportContext.PROFILE, null, SNAPSHOT, NOW);
     }
 }

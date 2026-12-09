@@ -1,5 +1,6 @@
 package com.joutio.identity.infrastructure.out.mail;
 
+import com.joutio.identity.domain.model.EmailAddress;
 import org.jmolecules.architecture.hexagonal.SecondaryAdapter;
 import com.joutio.identity.domain.model.UserSuspensionReason;
 import com.joutio.identity.domain.port.out.EmailSenderPort;
@@ -44,7 +45,7 @@ public class ResendEmailAdapter implements EmailSenderPort {
     }
 
     @Override
-    public void sendLoginCode(String email, String code, Duration ttl) {
+    public void sendLoginCode(EmailAddress email, String code, Duration ttl) {
         if (!StringUtils.hasText(apiKey)) {
             logger.warn("Mail API key not configured - login code for {} is: {}", email, code);
             return;
@@ -54,7 +55,7 @@ public class ResendEmailAdapter implements EmailSenderPort {
 
         Map<String, Object> body = Map.of(
                 "from", from,
-                "to", List.of(email),
+                "to", List.of(email.value()),
                 "subject", "Votre code de connexion Joutio",
                 "html", renderHtml(code, minutes)
         );
@@ -71,7 +72,7 @@ public class ResendEmailAdapter implements EmailSenderPort {
     }
 
     @Override
-    public void sendAccountDeletionCode(String email, String code, Duration ttl) {
+    public void sendAccountDeletionCode(EmailAddress email, String code, Duration ttl) {
         if (!StringUtils.hasText(apiKey)) {
             logger.warn("Mail API key not configured - account deletion code for {} is: {}", email, code);
             return;
@@ -80,7 +81,7 @@ public class ResendEmailAdapter implements EmailSenderPort {
         long minutes = Math.max(1, ttl.toMinutes());
         Map<String, Object> body = Map.of(
                 "from", from,
-                "to", List.of(email),
+                "to", List.of(email.value()),
                 "subject", "Confirmation de suppression de ton compte Joutio",
                 "html", renderDeletionCodeHtml(code, minutes)
         );
@@ -97,7 +98,7 @@ public class ResendEmailAdapter implements EmailSenderPort {
     }
 
     @Override
-    public void sendAccountSuspended(String email, UserSuspensionReason reason, Instant suspendedUntil) {
+    public void sendAccountSuspended(EmailAddress email, UserSuspensionReason reason, Instant suspendedUntil) {
         String reasonLabel = reasonLabel(reason);
         String untilLabel = suspendedUntil == null
                 ? "définitivement"
@@ -111,7 +112,7 @@ public class ResendEmailAdapter implements EmailSenderPort {
 
         Map<String, Object> body = Map.of(
                 "from", from,
-                "to", List.of(email),
+                "to", List.of(email.value()),
                 "subject", "Ton compte Joutio a été suspendu",
                 "html", renderSuspensionHtml(reasonLabel, untilLabel)
         );

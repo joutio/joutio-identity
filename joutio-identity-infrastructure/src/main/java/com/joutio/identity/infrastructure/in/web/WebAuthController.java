@@ -1,5 +1,6 @@
 package com.joutio.identity.infrastructure.in.web;
 
+import org.jmolecules.architecture.hexagonal.PrimaryAdapter;
 import com.joutio.identity.application.service.AccountDeletionCodeService;
 import com.joutio.identity.domain.port.in.PasswordlessAuthUseCase;
 import com.joutio.identity.infrastructure.security.AuthorizationRevocationService;
@@ -32,6 +33,7 @@ import java.net.URI;
  */
 @RestController
 @RequestMapping("/api/auth/web")
+@PrimaryAdapter
 public class WebAuthController {
 
     private static final Logger logger = LoggerFactory.getLogger(WebAuthController.class);
@@ -93,7 +95,7 @@ public class WebAuthController {
                 passwordlessAuthUseCase.verifyCode(request.email(), request.code());
         webSessionService.establishSession(user, httpRequest, httpResponse);
         logger.info("Web session established via login code: userId={}", user.userId());
-        return ResponseEntity.ok(new WebLoginResponse(user.userId().value(), user.email()));
+        return ResponseEntity.ok(new WebLoginResponse(user.userId().value(), user.email().value()));
     }
 
     /**

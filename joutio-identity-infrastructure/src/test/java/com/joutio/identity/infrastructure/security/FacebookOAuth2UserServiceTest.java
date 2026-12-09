@@ -1,5 +1,6 @@
 package com.joutio.identity.infrastructure.security;
 
+import com.joutio.identity.domain.model.EmailAddress;
 import com.joutio.identity.application.service.SocialUserService;
 import com.joutio.identity.domain.exception.UserProblems;
 import com.joutio.identity.domain.event.UserEvent;
@@ -46,7 +47,7 @@ class FacebookOAuth2UserServiceTest {
     @Test
     void resolvesUserFromFacebookEmail() {
         User user = User.registered(new UserEvent.UserRegisteredEvent(new UserIdentifier("user-1"),
-                "player@example.com", SocialProvider.FACEBOOK, Instant.now()), 0);
+                new EmailAddress("player@example.com"), SocialProvider.FACEBOOK, Instant.now()), 0);
         when(socialUserService.resolveOrCreate(" Player@Example.COM ", SocialProvider.FACEBOOK))
                 .thenReturn(user);
         when(roles.forUser("user-1", "player@example.com"))

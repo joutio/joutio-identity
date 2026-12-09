@@ -1,5 +1,6 @@
 package com.joutio.identity.infrastructure.in.web;
 
+import org.jmolecules.architecture.hexagonal.PrimaryAdapter;
 import com.joutio.identity.domain.exception.UserProblems;
 import com.joutio.identity.infrastructure.security.FacebookAuthProblems;
 import com.joutio.identity.infrastructure.security.GoogleAuthProblems;
@@ -20,6 +21,7 @@ import java.net.URI;
  * éventuel traitement programmatique.</p>
  */
 @RestControllerAdvice(assignableTypes = {WebAuthController.class, MobileAuthController.class})
+@PrimaryAdapter
 public class AuthExceptionHandler {
 
     @ExceptionHandler(UserProblems.InvalidLoginCodeProblem.class)

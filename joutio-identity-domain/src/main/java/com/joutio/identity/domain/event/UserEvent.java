@@ -4,9 +4,12 @@ import com.joutio.identity.domain.identifier.AccountDeletionIdentifier;
 import com.joutio.identity.domain.identifier.UserSuspensionIdentifier;
 import com.joutio.identity.domain.identifier.UserIdentifier;
 import com.joutio.identity.domain.identifier.UserPremiumIdentifier;
+import com.joutio.identity.domain.model.EmailAddress;
+import com.joutio.identity.domain.model.ModerationNote;
 import com.joutio.identity.domain.model.PremiumSource;
 import com.joutio.identity.domain.model.SocialProvider;
 import com.joutio.identity.domain.model.SuspensionReinstatementReason;
+import com.joutio.identity.domain.model.TermsVersion;
 import com.joutio.identity.domain.model.UserSuspensionReason;
 import org.jmolecules.event.types.DomainEvent;
 import org.jspecify.annotations.Nullable;
@@ -25,7 +28,7 @@ public sealed interface UserEvent extends DomainEvent {
      */
     record UserRegisteredEvent(
             UserIdentifier userId,
-            String email,
+            EmailAddress email,
             @Nullable SocialProvider provider,
             Instant createdAt
     ) implements UserEvent {
@@ -45,10 +48,10 @@ public sealed interface UserEvent extends DomainEvent {
      */
     record UserSuspendedEvent(
             UserIdentifier userId,
-            String email,
+            EmailAddress email,
             UserSuspensionIdentifier suspensionId,
             UserSuspensionReason reason,
-            @Nullable String note,
+            @Nullable ModerationNote note,
             UserIdentifier suspendedBy,
             Instant suspendedAt,
             @Nullable Instant suspendedUntil
@@ -58,10 +61,10 @@ public sealed interface UserEvent extends DomainEvent {
     /** Réintégration d'un compte suspendu (manuelle ou par expiration). */
     record UserReinstatedEvent(
             UserIdentifier userId,
-            String email,
+            EmailAddress email,
             UserSuspensionIdentifier suspensionId,
             SuspensionReinstatementReason reason,
-            @Nullable String note,
+            @Nullable ModerationNote note,
             UserIdentifier reinstatedBy,
             Instant reinstatedAt
     ) implements UserEvent {
@@ -82,7 +85,7 @@ public sealed interface UserEvent extends DomainEvent {
     record UserPremiumRevokedEvent(
             UserIdentifier userId,
             UserPremiumIdentifier premiumId,
-            @Nullable String note,
+            @Nullable ModerationNote note,
             UserIdentifier revokedBy,
             Instant revokedAt
     ) implements UserEvent {
@@ -100,7 +103,7 @@ public sealed interface UserEvent extends DomainEvent {
     /** Le joueur a accepté la version {@code version} des CGU. */
     record UserTermsAcceptedEvent(
             UserIdentifier userId,
-            String version,
+            TermsVersion version,
             Instant acceptedAt
     ) implements UserEvent {
     }

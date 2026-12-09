@@ -11,7 +11,8 @@ import com.joutio.identity.domain.port.out.EmailClaimPort;
 import com.joutio.identity.domain.port.out.LoginCodeRepositoryPort;
 import com.joutio.identity.domain.port.out.UserReportRepositoryPort;
 import com.joutio.identity.domain.query.User;
-import org.springframework.stereotype.Service;
+import org.jmolecules.ddd.annotation.Service;
+import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -21,6 +22,7 @@ import java.util.List;
  * de signalements dans l'event store. Les autres services nettoient leurs données sur le même événement.
  */
 @Service
+@Component
 public class AccountDeletionCleanupService {
 
     private final EmailClaimPort emailClaims;

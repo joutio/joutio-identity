@@ -2,6 +2,8 @@ package com.joutio.identity.domain.model;
 
 import com.joutio.identity.domain.identifier.UserIdentifier;
 
+import org.jmolecules.ddd.types.ValueObject;
+
 import java.time.Instant;
 
 /**
@@ -9,14 +11,14 @@ import java.time.Instant;
  * session. Seul son hash est persisté.
  */
 public record AccountDeletionCode(
-        String email,
+        EmailAddress email,
         UserIdentifier userId,
         String codeHash,
         int attempts,
         Instant expiresAt,
         Instant createdAt,
         Instant consumedAt
-) {
+) implements ValueObject {
 
     public boolean isActive(Instant now) {
         return consumedAt == null && now.isBefore(expiresAt);

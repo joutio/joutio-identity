@@ -1,5 +1,6 @@
 package com.joutio.identity.domain.port.out;
 
+import com.joutio.identity.domain.model.EmailAddress;
 import com.joutio.identity.domain.identifier.UserIdentifier;
 import org.jmolecules.architecture.hexagonal.SecondaryPort;
 
@@ -8,8 +9,8 @@ import org.jmolecules.architecture.hexagonal.SecondaryPort;
 public interface EmailClaimPort {
 
     /** {@code true} si l'email était libre et est désormais réservé à {@code userId}. */
-    boolean claim(String email, UserIdentifier userId);
+    boolean claim(EmailAddress email, UserIdentifier userId);
 
     /** Libère la réservation si elle appartient encore à ce compte ; sans effet sinon. */
-    void release(String email, UserIdentifier userId);
+    void release(EmailAddress email, UserIdentifier userId);
 }

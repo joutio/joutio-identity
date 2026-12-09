@@ -1,5 +1,6 @@
 package com.joutio.identity.application.handler.query;
 
+import com.joutio.identity.domain.model.EmailAddress;
 import com.joutio.identity.domain.event.UserEvent;
 import com.joutio.identity.domain.identifier.UserIdentifier;
 import com.joutio.identity.domain.model.AccountStatus;
@@ -25,6 +26,7 @@ class UserAdminQueryHandlerTest {
 
     private static final Instant CREATED = Instant.parse("2026-11-01T10:00:00Z");
     private static final UserIdentifier USER = new UserIdentifier("u1");
+    private static final EmailAddress EMAIL = new EmailAddress("u1@joutio.test");
 
     private final UserRepositoryPort users = mock(UserRepositoryPort.class);
     private final UserReportRepositoryPort reports = mock(UserReportRepositoryPort.class);
@@ -32,9 +34,9 @@ class UserAdminQueryHandlerTest {
 
     @Test
     void detail_joinsTheAccountAndItsReceivedReports() {
-        AdminUser adminUser = new AdminUser(USER, "u1@joutio.test", AccountStatus.ACTIVE, null, CREATED, false,
+        AdminUser adminUser = new AdminUser(USER, EMAIL, AccountStatus.ACTIVE, null, CREATED, false,
                 0, 0, null);
-        User user = User.registered(new UserEvent.UserRegisteredEvent(USER, "u1@joutio.test", null, CREATED), 0);
+        User user = User.registered(new UserEvent.UserRegisteredEvent(USER, EMAIL, null, CREATED), 0);
         when(users.findAdminUser(USER)).thenReturn(Optional.of(adminUser));
         when(users.findById(USER)).thenReturn(Optional.of(user));
         when(reports.findByTargetUserId(USER)).thenReturn(List.of());

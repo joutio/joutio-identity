@@ -1,5 +1,6 @@
 package com.joutio.identity.domain.port.in;
 
+import com.joutio.identity.domain.model.EmailAddress;
 import com.joutio.identity.domain.identifier.UserIdentifier;
 import org.jmolecules.architecture.hexagonal.PrimaryPort;
 
@@ -26,6 +27,6 @@ public interface PasswordlessAuthUseCase {
      */
     AuthenticatedUser verifyCode(String email, String code);
 
-    record AuthenticatedUser(UserIdentifier userId, String email) {
+    record AuthenticatedUser(UserIdentifier userId, EmailAddress email) {
     }
 }

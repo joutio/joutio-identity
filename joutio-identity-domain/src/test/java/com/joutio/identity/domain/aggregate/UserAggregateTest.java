@@ -7,9 +7,12 @@ import com.joutio.identity.domain.identifier.AccountDeletionIdentifier;
 import com.joutio.identity.domain.identifier.UserSuspensionIdentifier;
 import com.joutio.identity.domain.identifier.UserIdentifier;
 import com.joutio.identity.domain.identifier.UserPremiumIdentifier;
+import com.joutio.identity.domain.model.EmailAddress;
+import com.joutio.identity.domain.model.ModerationNote;
 import com.joutio.identity.domain.model.PremiumSource;
 import com.joutio.identity.domain.model.SocialProvider;
 import com.joutio.identity.domain.model.SuspensionReinstatementReason;
+import com.joutio.identity.domain.model.TermsVersion;
 import com.joutio.identity.domain.model.UserSuspensionReason;
 import com.joutio.microservice.core.domain.constant.JoutioConstants;
 import org.axonframework.test.aggregate.AggregateTestFixture;
@@ -27,7 +30,8 @@ class UserAggregateTest {
     private static final UserSuspensionIdentifier SUSPENSION = new UserSuspensionIdentifier("suspension-1");
     private static final UserPremiumIdentifier PREMIUM = new UserPremiumIdentifier("premium-1");
     private static final UserPremiumIdentifier NEXT_PREMIUM = new UserPremiumIdentifier("premium-2");
-    private static final String EMAIL = "user@joutio.dev";
+    private static final EmailAddress EMAIL = new EmailAddress("user@joutio.dev");
+    private static final ModerationNote NOTE = new ModerationNote("note");
 
     private final AggregateTestFixture<UserAggregate> fixture = new AggregateTestFixture<>(UserAggregate.class);
 
@@ -38,13 +42,6 @@ class UserAggregateTest {
         fixture.givenNoPriorActivity()
                 .when(new UserCommand.RegisterUserCommand(USER, EMAIL, SocialProvider.GOOGLE, NOW))
                 .expectEvents(new UserEvent.UserRegisteredEvent(USER, EMAIL, SocialProvider.GOOGLE, NOW));
-    }
-
-    @Test
-    void register_withAnInvalidEmail_isRejected() {
-        fixture.givenNoPriorActivity()
-                .when(new UserCommand.RegisterUserCommand(USER, "not-an-email", null, NOW))
-                .expectException(UserProblems.InvalidEmailFormatProblem.class);
     }
 
     @Test
@@ -99,7 +96,7 @@ class UserAggregateTest {
         fixture.given(registered(USER))
                 .when(suspend(NOW.plusSeconds(3600)))
                 .expectEvents(new UserEvent.UserSuspendedEvent(USER, EMAIL, SUSPENSION, UserSuspensionReason.SPAM,
-                        "note", ADMIN, NOW, NOW.plusSeconds(3600)));
+                        NOTE, ADMIN, NOW, NOW.plusSeconds(3600)));
     }
 
     @Test
@@ -129,7 +126,7 @@ class UserAggregateTest {
         fixture.given(registered(USER), suspended(NOW.minusSeconds(1)))
                 .when(suspend(null))
                 .expectEvents(new UserEvent.UserSuspendedEvent(USER, EMAIL, SUSPENSION, UserSuspensionReason.SPAM,
-                        "note", ADMIN, NOW, null));
+                        NOTE, ADMIN, NOW, null));
     }
 
     @Test
@@ -257,20 +254,14 @@ class UserAggregateTest {
     }
 
     @Test
-    void acceptTerms_recordsTheTrimmedVersionOnce() {
+    void acceptTerms_recordsTheVersionOnce() {
+        TermsVersion version = new TermsVersion("2026-11");
         fixture.given(registered(USER))
-                .when(new UserCommand.AcceptTermsCommand(USER, " 2026-11 ", NOW))
-                .expectEvents(new UserEvent.UserTermsAcceptedEvent(USER, "2026-11", NOW));
-        fixture.given(registered(USER), new UserEvent.UserTermsAcceptedEvent(USER, "2026-11", NOW))
-                .when(new UserCommand.AcceptTermsCommand(USER, "2026-11", NOW))
+                .when(new UserCommand.AcceptTermsCommand(USER, version, NOW))
+                .expectEvents(new UserEvent.UserTermsAcceptedEvent(USER, version, NOW));
+        fixture.given(registered(USER), new UserEvent.UserTermsAcceptedEvent(USER, version, NOW))
+                .when(new UserCommand.AcceptTermsCommand(USER, version, NOW))
                 .expectNoEvents();
-    }
-
-    @Test
-    void acceptTerms_blankVersion_isRejected() {
-        fixture.given(registered(USER))
-                .when(new UserCommand.AcceptTermsCommand(USER, " ", NOW))
-                .expectException(UserProblems.InvalidTermsVersionProblem.class);
     }
 
     private static UserEvent.UserRegisteredEvent registered(UserIdentifier userId) {
@@ -288,7 +279,7 @@ class UserAggregateTest {
     }
 
     private static UserCommand.SuspendUserCommand suspend(Instant until) {
-        return new UserCommand.SuspendUserCommand(USER, SUSPENSION, UserSuspensionReason.SPAM, "note", ADMIN, until,
+        return new UserCommand.SuspendUserCommand(USER, SUSPENSION, UserSuspensionReason.SPAM, NOTE, ADMIN, until,
                 NOW);
     }
 

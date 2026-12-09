@@ -4,15 +4,16 @@ import com.joutio.identity.domain.identifier.GameIdentifier;
 import com.joutio.identity.domain.identifier.UserIdentifier;
 import com.joutio.identity.domain.identifier.UserReportIdentifier;
 import com.joutio.identity.domain.identifier.UserReportThreadIdentifier;
+import com.joutio.identity.domain.model.ModerationNote;
+import com.joutio.identity.domain.model.ReportComment;
 import com.joutio.identity.domain.model.UserReportContext;
-import com.joutio.identity.domain.model.UserReportReason;
+import com.joutio.identity.domain.model.UserReportReasons;
 import com.joutio.identity.domain.model.UserReportSnapshot;
 import com.joutio.identity.domain.model.UserReportStatus;
 import org.jmolecules.event.types.DomainEvent;
 import org.jspecify.annotations.Nullable;
 
 import java.time.Instant;
-import java.util.Set;
 
 /** Les faits d'un fil de signalements ({@code UserReportThreadAggregate}). */
 public sealed interface UserReportEvent extends DomainEvent {
@@ -25,8 +26,8 @@ public sealed interface UserReportEvent extends DomainEvent {
             UserReportIdentifier reportId,
             UserIdentifier targetUserId,
             UserIdentifier reporterId,
-            Set<UserReportReason> reasons,
-            @Nullable String comment,
+            UserReportReasons reasons,
+            @Nullable ReportComment comment,
             UserReportContext context,
             @Nullable GameIdentifier gameId,
             UserReportSnapshot snapshot,
@@ -41,7 +42,7 @@ public sealed interface UserReportEvent extends DomainEvent {
             UserIdentifier targetUserId,
             UserReportStatus status,
             UserIdentifier reviewerId,
-            @Nullable String note,
+            @Nullable ModerationNote note,
             Instant reviewedAt
     ) implements UserReportEvent {
     }

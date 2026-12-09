@@ -16,7 +16,6 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.client.RestClientException;
 
 import java.util.List;
-import java.util.Locale;
 
 /**
  * Vérifie un ID token Facebook émis par Limited Login (SDK natif iOS).
@@ -91,10 +90,7 @@ public class FacebookIdTokenVerifier {
             throw new FacebookAuthProblems.FacebookEmailMissingProblem();
         }
 
-        return new FacebookIdentity(
-                jwt.getSubject(),
-                email.trim().toLowerCase(Locale.ROOT)
-        );
+        return new FacebookIdentity(jwt.getSubject(), email);
     }
 
     private static JwtDecoder buildDecoder(String appId) {

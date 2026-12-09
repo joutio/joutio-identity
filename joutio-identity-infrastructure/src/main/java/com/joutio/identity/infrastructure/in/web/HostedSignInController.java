@@ -1,5 +1,6 @@
 package com.joutio.identity.infrastructure.in.web;
 
+import org.jmolecules.architecture.hexagonal.PrimaryAdapter;
 import com.joutio.identity.infrastructure.security.HostedSignIn;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -22,6 +23,7 @@ import java.net.URI;
  * connexion et le départ vers Google.
  */
 @Controller
+@PrimaryAdapter
 public class HostedSignInController {
 
     private static final Resource PAGE = new ClassPathResource("sign-in/index.html");

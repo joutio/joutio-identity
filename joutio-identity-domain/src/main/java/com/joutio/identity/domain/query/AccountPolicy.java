@@ -1,5 +1,6 @@
 package com.joutio.identity.domain.query;
 
+import com.joutio.identity.domain.model.TermsVersion;
 import org.jmolecules.architecture.cqrs.QueryModel;
 import org.jspecify.annotations.Nullable;
 
@@ -14,5 +15,5 @@ import java.time.Instant;
  * @param termsVersion           version des CGU en vigueur ; {@code null} : aucune acceptation exigée
  */
 @QueryModel
-public record AccountPolicy(@Nullable Instant birthDateRequiredSince, @Nullable String termsVersion) {
+public record AccountPolicy(@Nullable Instant birthDateRequiredSince, @Nullable TermsVersion termsVersion) {
 }

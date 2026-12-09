@@ -1,5 +1,7 @@
 package com.joutio.identity.domain.query;
 
+import com.joutio.identity.domain.model.TermsVersion;
+import com.joutio.identity.domain.model.EmailAddress;
 import com.joutio.identity.domain.event.UserEvent;
 import com.joutio.identity.domain.identifier.UserIdentifier;
 import com.joutio.identity.domain.model.AccountStatus;
@@ -31,14 +33,14 @@ import java.util.Set;
 @Builder(toBuilder = true)
 public record User(
         UserIdentifier userId,
-        String email,
+        EmailAddress email,
         Set<SocialProvider> linkedSocialAccounts,
         Instant createdAt,
         AccountStatus status,
         List<UserSuspension> suspensions,
         List<UserPremium> premiums,
         @Nullable LocalDate birthDate,
-        @Nullable String termsVersion,
+        @Nullable TermsVersion termsVersion,
         @Nullable Instant termsAcceptedAt,
         long version
 ) {
@@ -128,8 +130,8 @@ public record User(
     }
 
     /** E-mail d'un compte supprimé, qui libère l'adresse réelle. */
-    public static String deletedEmail(UserIdentifier userId) {
-        return "deleted-" + userId.value() + "@invalid.local";
+    public static EmailAddress deletedEmail(UserIdentifier userId) {
+        return new EmailAddress("deleted-" + userId.value() + "@invalid.local");
     }
 
     private User withProvider(SocialProvider provider) {

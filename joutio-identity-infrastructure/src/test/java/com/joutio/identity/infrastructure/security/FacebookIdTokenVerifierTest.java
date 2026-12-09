@@ -52,8 +52,8 @@ class FacebookIdTokenVerifierTest {
     }
 
     @Test
-    void verifiesValidTokenAndNormalizesEmail() {
-        String token = token(FACEBOOK_ISSUER, APP_ID, "  Player@Example.COM ", NONCE,
+    void verifiesValidTokenAndReturnsTheEmail() {
+        String token = token(FACEBOOK_ISSUER, APP_ID, "player@example.com", NONCE,
                 Instant.now(), Instant.now().plusSeconds(300));
 
         FacebookIdentity identity = verifier.verify(token, NONCE);

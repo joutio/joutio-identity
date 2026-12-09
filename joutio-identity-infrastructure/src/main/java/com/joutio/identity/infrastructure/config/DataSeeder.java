@@ -1,5 +1,6 @@
 package com.joutio.identity.infrastructure.config;
 
+import com.joutio.identity.domain.model.EmailAddress;
 import com.joutio.identity.domain.command.UserCommand;
 import com.joutio.identity.domain.identifier.UserIdentifier;
 import com.joutio.identity.domain.port.in.UserCommandUseCase;
@@ -67,7 +68,7 @@ public class DataSeeder implements CommandLineRunner {
         try {
             UserCommand.RegisterUserCommand command = new UserCommand.RegisterUserCommand(
                     userId,
-                    JoutioConstants.SYSTEM_USER_EMAIL,
+                    new EmailAddress(JoutioConstants.SYSTEM_USER_EMAIL),
                     null,
                     Instant.now());
             userCommands.register(command).join();

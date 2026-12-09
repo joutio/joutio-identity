@@ -31,7 +31,7 @@ class FacebookAccessTokenVerifierTest {
     }
 
     @Test
-    void verifiesValidTokenAndNormalizesEmail() {
+    void verifiesValidTokenAndReturnsTheEmail() {
         server.expect(requestTo(org.hamcrest.Matchers.startsWith(
                         "https://graph.facebook.com/v26.0/debug_token")))
                 .andExpect(queryParam("input_token", ACCESS_TOKEN))
@@ -44,7 +44,7 @@ class FacebookAccessTokenVerifierTest {
                 .andExpect(queryParam("fields", "id,name,email"))
                 .andExpect(queryParam("access_token", ACCESS_TOKEN))
                 .andRespond(withSuccess("""
-                        {"id":"fb-user-1","name":"Player","email":"  Player@Example.COM "}
+                        {"id":"fb-user-1","name":"Player","email":"player@example.com"}
                         """, MediaType.APPLICATION_JSON));
 
         FacebookIdentity identity = verifier.verify(ACCESS_TOKEN);

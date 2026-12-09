@@ -1,12 +1,14 @@
 package com.joutio.identity.domain.query;
 
+import com.joutio.identity.domain.model.UserReportReasons;
+import com.joutio.identity.domain.model.ReportComment;
+import com.joutio.identity.domain.model.ModerationNote;
 import com.joutio.identity.domain.event.UserReportEvent;
 import com.joutio.identity.domain.identifier.GameIdentifier;
 import com.joutio.identity.domain.identifier.UserIdentifier;
 import com.joutio.identity.domain.identifier.UserReportIdentifier;
 import com.joutio.identity.domain.identifier.UserReportThreadIdentifier;
 import com.joutio.identity.domain.model.UserReportContext;
-import com.joutio.identity.domain.model.UserReportReason;
 import com.joutio.identity.domain.model.UserReportSnapshot;
 import com.joutio.identity.domain.model.UserReportStatus;
 import lombok.Builder;
@@ -14,7 +16,6 @@ import org.jmolecules.architecture.cqrs.QueryModel;
 import org.jspecify.annotations.Nullable;
 
 import java.time.Instant;
-import java.util.Set;
 
 /** Un signalement de joueur, vu par la console, construit par {@code UserReportProjection}. */
 @QueryModel
@@ -24,8 +25,8 @@ public record UserReport(
         UserReportThreadIdentifier threadId,
         UserIdentifier targetUserId,
         UserIdentifier reporterId,
-        Set<UserReportReason> reasons,
-        @Nullable String comment,
+        UserReportReasons reasons,
+        @Nullable ReportComment comment,
         UserReportContext context,
         @Nullable GameIdentifier gameId,
         UserReportSnapshot snapshot,
@@ -33,12 +34,8 @@ public record UserReport(
         Instant createdAt,
         @Nullable UserIdentifier reviewedBy,
         @Nullable Instant reviewedAt,
-        @Nullable String resolutionNote
+        @Nullable ModerationNote resolutionNote
 ) {
-
-    public UserReport {
-        reasons = Set.copyOf(reasons);
-    }
 
     public static UserReport reported(UserReportEvent.UserReportedEvent event) {
         return UserReport.builder()

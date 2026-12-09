@@ -5,6 +5,7 @@ import com.joutio.identity.domain.model.BirthDateRules;
 import com.joutio.identity.domain.model.UserSuspensionReason;
 import com.joutio.identity.domain.query.User;
 import com.joutio.identity.domain.query.UserSuspension;
+import com.joutio.microservice.core.domain.exception.BaseProblem;
 import com.joutio.microservice.core.domain.exception.ProblemCategory;
 import org.jspecify.annotations.Nullable;
 
@@ -30,10 +31,10 @@ public interface UserProblems {
         }
     }
 
-    class InvalidEmailFormatProblem extends UserProblem {
-        public InvalidEmailFormatProblem(String userId, @Nullable String email) {
-            super(userId, "urn:joutio:user:invalidEmailFormat", ProblemCategory.VALIDATION,
-                    "Invalid email format", "The email " + email + " has an invalid format");
+    class InvalidEmailFormatProblem extends BaseProblem {
+        public InvalidEmailFormatProblem(@Nullable String email) {
+            super("urn:joutio:user:invalidEmailFormat", ProblemCategory.VALIDATION,
+                    "Invalid email format", "The email " + email + " has an invalid format", Map.of());
         }
     }
 
@@ -92,11 +93,11 @@ public interface UserProblems {
         }
     }
 
-    /** Version des CGU vide ou de plus de {@code TermsRules.MAX_VERSION_LENGTH} caractères. */
-    class InvalidTermsVersionProblem extends UserProblem {
-        public InvalidTermsVersionProblem(UserIdentifier userId) {
-            super(userId.value(), "urn:joutio:identity:invalidTermsVersion", ProblemCategory.VALIDATION,
-                    "Invalid terms version", "The terms version is empty or too long");
+    /** Version des CGU vide ou de plus de {@code TermsVersion.MAX_LENGTH} caractères. */
+    class InvalidTermsVersionProblem extends BaseProblem {
+        public InvalidTermsVersionProblem() {
+            super("urn:joutio:identity:invalidTermsVersion", ProblemCategory.VALIDATION,
+                    "Invalid terms version", "The terms version is empty or too long", Map.of());
         }
     }
 

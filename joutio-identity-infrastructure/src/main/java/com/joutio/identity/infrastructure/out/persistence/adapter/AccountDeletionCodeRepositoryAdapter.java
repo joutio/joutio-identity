@@ -1,5 +1,6 @@
 package com.joutio.identity.infrastructure.out.persistence.adapter;
 
+import com.joutio.identity.domain.model.EmailAddress;
 import com.joutio.identity.domain.identifier.UserIdentifier;
 import com.joutio.identity.domain.model.AccountDeletionCode;
 import com.joutio.identity.domain.port.out.AccountDeletionCodeRepositoryPort;
@@ -23,7 +24,7 @@ public class AccountDeletionCodeRepositoryAdapter implements AccountDeletionCode
     @Override
     public void save(AccountDeletionCode code) {
         AccountDeletionCodeJpaEntity entity = new AccountDeletionCodeJpaEntity();
-        entity.setEmail(code.email());
+        entity.setEmail(code.email().value());
         entity.setUserId(code.userId().value());
         entity.setCodeHash(code.codeHash());
         entity.setAttempts(code.attempts());
@@ -34,9 +35,9 @@ public class AccountDeletionCodeRepositoryAdapter implements AccountDeletionCode
     }
 
     @Override
-    public Optional<AccountDeletionCode> findByEmail(String email) {
-        return codes.findById(email).map(entity -> new AccountDeletionCode(
-                entity.getEmail(),
+    public Optional<AccountDeletionCode> findByEmail(EmailAddress email) {
+        return codes.findById(email.value()).map(entity -> new AccountDeletionCode(
+                new EmailAddress(entity.getEmail()),
                 new UserIdentifier(entity.getUserId()),
                 entity.getCodeHash(),
                 entity.getAttempts(),
@@ -46,7 +47,7 @@ public class AccountDeletionCodeRepositoryAdapter implements AccountDeletionCode
     }
 
     @Override
-    public void deleteByEmail(String email) {
-        codes.deleteById(email);
+    public void deleteByEmail(EmailAddress email) {
+        codes.deleteById(email.value());
     }
 }

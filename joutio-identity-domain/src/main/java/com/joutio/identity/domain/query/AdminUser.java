@@ -1,5 +1,6 @@
 package com.joutio.identity.domain.query;
 
+import com.joutio.identity.domain.model.EmailAddress;
 import com.joutio.identity.domain.identifier.UserIdentifier;
 import com.joutio.identity.domain.model.AccountStatus;
 import org.jmolecules.architecture.cqrs.QueryModel;
@@ -16,7 +17,7 @@ import java.time.Instant;
 @QueryModel
 public record AdminUser(
         UserIdentifier userId,
-        String email,
+        EmailAddress email,
         AccountStatus status,
         @Nullable Instant suspendedUntil,
         Instant createdAt,

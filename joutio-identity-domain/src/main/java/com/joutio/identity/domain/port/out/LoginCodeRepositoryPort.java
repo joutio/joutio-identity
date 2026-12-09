@@ -1,5 +1,6 @@
 package com.joutio.identity.domain.port.out;
 
+import com.joutio.identity.domain.model.EmailAddress;
 import org.jmolecules.architecture.hexagonal.SecondaryPort;
 import com.joutio.identity.domain.model.LoginCode;
 
@@ -23,11 +24,11 @@ public interface LoginCodeRepositoryPort {
     /**
      * Retourne le code de connexion d'un email, s'il existe.
      */
-    Optional<LoginCode> findByEmail(String email);
+    Optional<LoginCode> findByEmail(EmailAddress email);
 
     /** Supprime le code d'un email. */
-    void deleteByEmail(String email);
+    void deleteByEmail(EmailAddress email);
 
     /** Supprime le code d'un email créé avant {@code cutoff} (suppression du compte). */
-    void deleteByEmailCreatedBefore(String email, Instant cutoff);
+    void deleteByEmailCreatedBefore(EmailAddress email, Instant cutoff);
 }

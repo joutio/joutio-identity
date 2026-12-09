@@ -1,5 +1,7 @@
 package com.joutio.identity.domain.query;
 
+import com.joutio.identity.domain.model.TermsVersion;
+import com.joutio.identity.domain.model.EmailAddress;
 import com.joutio.identity.domain.event.UserEvent;
 import com.joutio.identity.domain.identifier.UserIdentifier;
 import com.joutio.identity.domain.identifier.UserPremiumIdentifier;
@@ -42,7 +44,7 @@ public sealed interface UserAccountEvent {
     }
 
     /** {@code provider} nul : inscription par code. */
-    record UserAccountRegisteredEvent(UserIdentifier userId, String email, @Nullable SocialProvider provider,
+    record UserAccountRegisteredEvent(UserIdentifier userId, EmailAddress email, @Nullable SocialProvider provider,
                                       Instant createdAt) implements UserAccountEvent {
     }
 
@@ -70,7 +72,7 @@ public sealed interface UserAccountEvent {
     record UserAccountBirthDateUpdatedEvent(UserIdentifier userId, LocalDate birthDate) implements UserAccountEvent {
     }
 
-    record UserAccountTermsAcceptedEvent(UserIdentifier userId, String version, Instant acceptedAt)
+    record UserAccountTermsAcceptedEvent(UserIdentifier userId, TermsVersion version, Instant acceptedAt)
             implements UserAccountEvent {
     }
 

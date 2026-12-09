@@ -1,5 +1,6 @@
 package com.joutio.identity.infrastructure.out.persistence.adapter;
 
+import com.joutio.identity.domain.model.EmailAddress;
 import com.joutio.identity.domain.identifier.UserIdentifier;
 import com.joutio.identity.domain.model.AccountStatus;
 import com.joutio.identity.domain.port.out.UserRepositoryPort;
@@ -53,8 +54,8 @@ public class UserRepositoryAdapter implements UserRepositoryPort {
 
     @Override
     @Transactional(readOnly = true)
-    public Optional<User> findByEmail(String email) {
-        return users.findFirstByEmailIgnoreCaseAndStatusNot(email, AccountStatus.DELETED.name())
+    public Optional<User> findByEmail(EmailAddress email) {
+        return users.findFirstByEmailIgnoreCaseAndStatusNot(email.value(), AccountStatus.DELETED.name())
                 .map(UserJpaEntityMapper::toDomain);
     }
 

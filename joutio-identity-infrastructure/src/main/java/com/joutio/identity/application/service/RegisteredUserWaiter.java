@@ -4,6 +4,7 @@ import com.joutio.identity.domain.identifier.UserIdentifier;
 import com.joutio.identity.domain.port.out.UserRepositoryPort;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.jmolecules.ddd.annotation.Service;
 import org.springframework.stereotype.Component;
 
 import java.time.Duration;
@@ -17,6 +18,7 @@ import java.time.Duration;
  * requête du client arrive au BFF avant la projection, qui rejette la session comme celle d'un compte
  * supprimé ({@code CurrentUserExistsFilter}).</p>
  */
+@Service
 @Component
 public class RegisteredUserWaiter {
 

@@ -62,9 +62,9 @@ public class FacebookOAuth2UserService extends DefaultOAuth2UserService {
             logger.debug("Facebook user resolved: userId={}", user.userId());
             return new UserPrincipal(
                     user.userId().value(),
-                    user.email(),
+                    user.email().value(),
                     oauth2User.getAttributes(),
-                    roles.forUser(user.userId().value(), user.email())
+                    roles.forUser(user.userId().value(), user.email().value())
             );
         } catch (UserProblems.AccountSuspendedProblem exception) {
             Object userId = exception.getContext() == null ? null : exception.getContext().get("userId");

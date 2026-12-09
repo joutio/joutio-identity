@@ -1,5 +1,6 @@
 package com.joutio.identity.infrastructure.security;
 
+import com.joutio.identity.domain.model.EmailAddress;
 import com.joutio.identity.domain.query.User;
 import com.joutio.identity.domain.port.out.UserRepositoryPort;
 import org.slf4j.Logger;
@@ -34,7 +35,7 @@ public class UserDetailsServiceImpl implements UserDetailsService {
     public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
         logger.debug("Loading user by username: {}", username);
 
-        User user = userRepositoryPort.findByEmail(username)
+        User user = userRepositoryPort.findByEmail(new EmailAddress(username))
                 .orElseThrow(() -> new UsernameNotFoundException("User not found: " + username));
 
         if (user.suspended(Instant.now())) {
@@ -45,8 +46,8 @@ public class UserDetailsServiceImpl implements UserDetailsService {
 
         return new UserPrincipal(
                 user.userId().value(),
-                user.email(),
-                roles.forUser(user.userId().value(), user.email())
+                user.email().value(),
+                roles.forUser(user.userId().value(), user.email().value())
         );
     }
 }

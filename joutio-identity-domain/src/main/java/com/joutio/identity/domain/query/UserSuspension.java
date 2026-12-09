@@ -1,5 +1,6 @@
 package com.joutio.identity.domain.query;
 
+import com.joutio.identity.domain.model.ModerationNote;
 import com.joutio.identity.domain.identifier.UserSuspensionIdentifier;
 import com.joutio.identity.domain.identifier.UserIdentifier;
 import com.joutio.identity.domain.model.SuspensionReinstatementReason;
@@ -14,20 +15,20 @@ import java.time.Instant;
 public record UserSuspension(
         UserSuspensionIdentifier suspensionId,
         UserSuspensionReason reason,
-        @Nullable String note,
+        @Nullable ModerationNote note,
         UserIdentifier suspendedBy,
         Instant suspendedAt,
         @Nullable Instant suspendedUntil,
         @Nullable Instant reinstatedAt,
         @Nullable UserIdentifier reinstatedBy,
         @Nullable SuspensionReinstatementReason reinstatementReason,
-        @Nullable String reinstatementNote
+        @Nullable ModerationNote reinstatementNote
 ) {
 
     public UserSuspension reinstated(Instant at,
                                      UserIdentifier by,
                                      SuspensionReinstatementReason why,
-                                     @Nullable String reinstatementNote) {
+                                     @Nullable ModerationNote reinstatementNote) {
         return new UserSuspension(suspensionId, reason, note, suspendedBy, suspendedAt, suspendedUntil, at, by, why,
                 reinstatementNote);
     }

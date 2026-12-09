@@ -1,6 +1,6 @@
 package com.joutio.identity.infrastructure.config;
 
-import com.joutio.identity.application.service.LoginCodeSettings;
+import com.joutio.identity.application.config.LoginCodeSettings;
 import com.joutio.identity.infrastructure.properties.AppProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

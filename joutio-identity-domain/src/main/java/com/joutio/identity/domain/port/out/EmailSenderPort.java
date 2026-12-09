@@ -1,5 +1,6 @@
 package com.joutio.identity.domain.port.out;
 
+import com.joutio.identity.domain.model.EmailAddress;
 import org.jmolecules.architecture.hexagonal.SecondaryPort;
 import com.joutio.identity.domain.model.UserSuspensionReason;
 
@@ -19,10 +20,10 @@ public interface EmailSenderPort {
      * @param code  code en clair (jamais persisté)
      * @param ttl   durée de validité
      */
-    void sendLoginCode(String email, String code, Duration ttl);
+    void sendLoginCode(EmailAddress email, String code, Duration ttl);
 
     /** Code de confirmation pour la suppression définitive du compte. */
-    void sendAccountDeletionCode(String email, String code, Duration ttl);
+    void sendAccountDeletionCode(EmailAddress email, String code, Duration ttl);
 
     /**
      * Informe un joueur de la suspension de son compte.
@@ -31,5 +32,5 @@ public interface EmailSenderPort {
      * @param reason         motif public
      * @param suspendedUntil échéance ({@code null} = définitive)
      */
-    void sendAccountSuspended(String email, UserSuspensionReason reason, Instant suspendedUntil);
+    void sendAccountSuspended(EmailAddress email, UserSuspensionReason reason, Instant suspendedUntil);
 }

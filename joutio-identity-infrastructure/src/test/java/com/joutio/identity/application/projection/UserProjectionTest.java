@@ -1,5 +1,7 @@
 package com.joutio.identity.application.projection;
 
+import com.joutio.identity.domain.model.ModerationNote;
+import com.joutio.identity.domain.model.EmailAddress;
 import com.joutio.identity.application.service.AccountDeletionCleanupService;
 import com.joutio.identity.domain.event.UserEvent;
 import com.joutio.identity.domain.identifier.AccountDeletionIdentifier;
@@ -32,6 +34,7 @@ class UserProjectionTest {
 
     private static final Instant AT = Instant.parse("2026-10-03T18:02:00Z");
     private static final UserIdentifier USER = new UserIdentifier("user-1");
+    private static final EmailAddress EMAIL = new EmailAddress("user@joutio.dev");
 
     private final UserRepositoryPort users = mock(UserRepositoryPort.class);
     private final AccountDeletionCleanupService deletionCleanup = mock(AccountDeletionCleanupService.class);
@@ -40,7 +43,7 @@ class UserProjectionTest {
 
     @Test
     void registration_savesTheNewAccountAndEmitsTheEvent() {
-        UserEvent.UserRegisteredEvent event = new UserEvent.UserRegisteredEvent(USER, "user@joutio.dev", null, AT);
+        UserEvent.UserRegisteredEvent event = new UserEvent.UserRegisteredEvent(USER, EMAIL, null, AT);
 
         projection.on(event, 0, AT);
 
@@ -51,8 +54,8 @@ class UserProjectionTest {
     @Test
     void anEvent_isAppliedToTheAccountAndEmittedAtItsSequence() {
         when(users.findById(USER)).thenReturn(Optional.of(activeUser()));
-        UserEvent.UserSuspendedEvent event = new UserEvent.UserSuspendedEvent(USER, "user@joutio.dev",
-                new UserSuspensionIdentifier("s1"), UserSuspensionReason.HARASSMENT, "internal",
+        UserEvent.UserSuspendedEvent event = new UserEvent.UserSuspendedEvent(USER, EMAIL,
+                new UserSuspensionIdentifier("s1"), UserSuspensionReason.HARASSMENT, new ModerationNote("internal"),
                 new UserIdentifier("admin-1"), AT, null);
 
         projection.on(event, 12, AT);
@@ -80,7 +83,7 @@ class UserProjectionTest {
         ArgumentCaptor<User> saved = ArgumentCaptor.forClass(User.class);
         verify(users).save(saved.capture());
         assertThat(saved.getValue().status()).isEqualTo(AccountStatus.DELETED);
-        assertThat(saved.getValue().email()).isEqualTo("deleted-user-1@invalid.local");
+        assertThat(saved.getValue().email()).isEqualTo(new EmailAddress("deleted-user-1@invalid.local"));
         assertThat(emitted().payload()).isEqualTo(new UserAccountEvent.UserAccountDeletedEvent(USER));
     }
 
@@ -105,6 +108,6 @@ class UserProjectionTest {
     }
 
     private static User activeUser() {
-        return User.registered(new UserEvent.UserRegisteredEvent(USER, "user@joutio.dev", null, AT), 0);
+        return User.registered(new UserEvent.UserRegisteredEvent(USER, EMAIL, null, AT), 0);
     }
 }

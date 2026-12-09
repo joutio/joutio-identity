@@ -18,9 +18,9 @@ public interface UserReportProblems {
     }
 
     class InvalidUserReportProblem extends BaseProblem {
-        public InvalidUserReportProblem(UserReportIdentifier reportId, String detail) {
+        public InvalidUserReportProblem(String detail) {
             super("urn:joutio:user:reportInvalid", ProblemCategory.VALIDATION, "Invalid user report", detail,
-                    Map.of("reportId", reportId.value()));
+                    Map.of());
         }
     }
 }

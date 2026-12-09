@@ -6,6 +6,8 @@ import com.joutio.identity.domain.identifier.UserSuspensionIdentifier;
 import com.joutio.identity.domain.identifier.UserIdentifier;
 import com.joutio.identity.domain.identifier.UserPremiumIdentifier;
 import com.joutio.identity.domain.model.AccountStatus;
+import com.joutio.identity.domain.model.EmailAddress;
+import com.joutio.identity.domain.model.ModerationNote;
 import com.joutio.identity.domain.model.PremiumSource;
 import com.joutio.identity.domain.model.SocialProvider;
 import com.joutio.identity.domain.model.SuspensionReinstatementReason;
@@ -24,13 +26,14 @@ class UserTest {
 
     private static final Instant NOW = Instant.parse("2026-12-08T10:00:00Z");
     private static final UserIdentifier USER = new UserIdentifier("user-1");
+    private static final EmailAddress EMAIL = new EmailAddress("user@joutio.dev");
     private static final UserIdentifier ADMIN = new UserIdentifier("admin-1");
     private static final UserPremiumIdentifier PREMIUM = new UserPremiumIdentifier("premium-1");
     private static final UserPremiumIdentifier NEXT_PREMIUM = new UserPremiumIdentifier("premium-2");
     private static final UserSuspensionIdentifier SUSPENSION = new UserSuspensionIdentifier("suspension-1");
 
     private final User registered = User.registered(
-            new UserEvent.UserRegisteredEvent(USER, "user@joutio.dev", SocialProvider.GOOGLE, NOW), 0);
+            new UserEvent.UserRegisteredEvent(USER, EMAIL, SocialProvider.GOOGLE, NOW), 0);
 
     @Test
     void registered_isAnActiveAccountAtVersionZero() {
@@ -41,9 +44,9 @@ class UserTest {
 
     @Test
     void apply_suspensionThenReinstatement_keepsTheSuspensionTrace() {
-        User suspended = registered.apply(new UserEvent.UserSuspendedEvent(USER, "user@joutio.dev", SUSPENSION,
-                UserSuspensionReason.SPAM, "note", ADMIN, NOW, null), 1);
-        User reinstated = suspended.apply(new UserEvent.UserReinstatedEvent(USER, "user@joutio.dev", SUSPENSION,
+        User suspended = registered.apply(new UserEvent.UserSuspendedEvent(USER, EMAIL, SUSPENSION,
+                UserSuspensionReason.SPAM, new ModerationNote("note"), ADMIN, NOW, null), 1);
+        User reinstated = suspended.apply(new UserEvent.UserReinstatedEvent(USER, EMAIL, SUSPENSION,
                 SuspensionReinstatementReason.MANUAL, null, ADMIN, NOW.plusSeconds(60)), 2);
 
         assertTrue(suspended.suspended(NOW));
@@ -57,22 +60,22 @@ class UserTest {
     void apply_premium_isEffectiveUntilRevoked_andStaysInTheHistory() {
         User granted = registered.apply(new UserEvent.UserPremiumGrantedEvent(USER, PREMIUM, PremiumSource.MANUAL,
                 null, ADMIN, NOW), 1);
-        User revoked = granted.apply(new UserEvent.UserPremiumRevokedEvent(USER, PREMIUM, "refund", ADMIN, NOW), 2);
+        User revoked = granted.apply(new UserEvent.UserPremiumRevokedEvent(USER, PREMIUM, new ModerationNote("refund"), ADMIN, NOW), 2);
         User regranted = revoked.apply(new UserEvent.UserPremiumGrantedEvent(USER, NEXT_PREMIUM,
                 PremiumSource.MANUAL, null, ADMIN, NOW.plusSeconds(60)), 3);
 
         assertTrue(granted.premiumActive(NOW));
         assertFalse(revoked.premiumActive(NOW));
         assertNull(revoked.currentPremium());
-        assertEquals("refund", revoked.premiums().getFirst().revocationNote());
+        assertEquals(new ModerationNote("refund"), revoked.premiums().getFirst().revocationNote());
         assertEquals(2, regranted.premiums().size());
         assertEquals(NEXT_PREMIUM, regranted.currentPremium().premiumId());
     }
 
     @Test
     void account_hidesTheNotesAndAuthors() {
-        User suspended = registered.apply(new UserEvent.UserSuspendedEvent(USER, "user@joutio.dev", SUSPENSION,
-                UserSuspensionReason.SPAM, "internal", ADMIN, NOW, null), 1);
+        User suspended = registered.apply(new UserEvent.UserSuspendedEvent(USER, EMAIL, SUSPENSION,
+                UserSuspensionReason.SPAM, new ModerationNote("internal"), ADMIN, NOW, null), 1);
 
         UserAccount account = UserAccount.of(suspended);
 
@@ -88,7 +91,7 @@ class UserTest {
                 new AccountDeletionIdentifier("deletion-1"), NOW), 3);
 
         assertEquals(AccountStatus.DELETED, deleted.status());
-        assertEquals("deleted-user-1@invalid.local", deleted.email());
+        assertEquals(new EmailAddress("deleted-user-1@invalid.local"), deleted.email());
         assertTrue(deleted.linkedSocialAccounts().isEmpty());
         assertTrue(deleted.premiums().isEmpty());
         assertEquals(3, deleted.version());

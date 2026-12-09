@@ -1,5 +1,7 @@
 package com.joutio.identity.domain.model;
 
+import org.jmolecules.ddd.types.ValueObject;
+
 import java.time.Instant;
 
 /**
@@ -9,13 +11,13 @@ import java.time.Instant;
  * l'état nécessaire pour appliquer les règles d'expiration et de tentatives.</p>
  */
 public record LoginCode(
-        String email,
+        EmailAddress email,
         String codeHash,
         int attempts,
         Instant expiresAt,
         Instant createdAt,
         Instant consumedAt
-) {
+) implements ValueObject {
 
     public boolean isActive(Instant now) {
         return consumedAt == null && now.isBefore(expiresAt);

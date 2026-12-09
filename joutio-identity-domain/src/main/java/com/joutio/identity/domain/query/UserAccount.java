@@ -1,5 +1,7 @@
 package com.joutio.identity.domain.query;
 
+import com.joutio.identity.domain.model.TermsVersion;
+import com.joutio.identity.domain.model.EmailAddress;
 import com.joutio.identity.domain.identifier.UserIdentifier;
 import com.joutio.identity.domain.identifier.UserPremiumIdentifier;
 import com.joutio.identity.domain.identifier.UserSuspensionIdentifier;
@@ -24,14 +26,14 @@ import java.util.Set;
 @QueryModel
 public record UserAccount(
         UserIdentifier userId,
-        String email,
+        EmailAddress email,
         Set<SocialProvider> linkedSocialAccounts,
         Instant createdAt,
         AccountStatus status,
         @Nullable Suspension suspension,
         @Nullable Premium premium,
         @Nullable LocalDate birthDate,
-        @Nullable String termsVersion,
+        @Nullable TermsVersion termsVersion,
         @Nullable Instant termsAcceptedAt,
         long version
 ) {

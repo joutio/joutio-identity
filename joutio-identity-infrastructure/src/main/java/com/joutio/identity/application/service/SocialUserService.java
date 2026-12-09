@@ -3,16 +3,17 @@ package com.joutio.identity.application.service;
 import com.joutio.identity.domain.command.UserCommand;
 import com.joutio.identity.domain.exception.UserProblems;
 import com.joutio.identity.domain.identifier.UserIdentifier;
+import com.joutio.identity.domain.model.EmailAddress;
 import com.joutio.identity.domain.model.SocialProvider;
 import com.joutio.identity.domain.port.in.UserCommandUseCase;
 import com.joutio.identity.domain.port.out.UserRepositoryPort;
 import com.joutio.identity.domain.query.User;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.stereotype.Service;
+import org.jmolecules.ddd.annotation.Service;
+import org.springframework.stereotype.Component;
 
 import java.time.Instant;
-import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -22,6 +23,7 @@ import java.util.UUID;
  * d'un compte suspendu.
  */
 @Service
+@Component
 public class SocialUserService {
 
     private static final Logger logger = LoggerFactory.getLogger(SocialUserService.class);
@@ -44,7 +46,10 @@ public class SocialUserService {
      * @throws UserProblems.AccountSuspendedProblem si le compte est suspendu
      */
     public User resolveOrCreate(String rawEmail, SocialProvider provider) {
-        String email = normalize(rawEmail);
+        if (rawEmail == null || rawEmail.isBlank()) {
+            throw new UserProblems.SocialEmailMissingProblem();
+        }
+        EmailAddress email = new EmailAddress(rawEmail);
         Instant now = Instant.now();
         Optional<User> existing = users.findByEmail(email);
         if (existing.isPresent()) {
@@ -81,12 +86,5 @@ public class SocialUserService {
         } catch (RuntimeException exception) {
             logger.warn("Failed to link provider {} to user {}: {}", provider, userId, exception.getMessage());
         }
-    }
-
-    private static String normalize(String email) {
-        if (email == null || email.isBlank()) {
-            throw new UserProblems.SocialEmailMissingProblem();
-        }
-        return email.trim().toLowerCase(Locale.ROOT);
     }
 }

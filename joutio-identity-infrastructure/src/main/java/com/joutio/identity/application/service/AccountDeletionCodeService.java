@@ -3,6 +3,7 @@ package com.joutio.identity.application.service;
 import com.joutio.identity.domain.exception.UserProblems;
 import com.joutio.identity.domain.model.AccountDeletionCode;
 import com.joutio.identity.domain.model.AccountStatus;
+import com.joutio.identity.domain.model.EmailAddress;
 import com.joutio.identity.domain.model.LoginCodeRules;
 import com.joutio.identity.domain.port.out.AccountDeletionCodeRepositoryPort;
 import com.joutio.identity.domain.port.out.EmailSenderPort;
@@ -12,7 +13,8 @@ import com.joutio.microservice.core.domain.constant.JoutioConstants;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.stereotype.Service;
+import org.jmolecules.ddd.annotation.Service;
+import org.springframework.stereotype.Component;
 
 import java.security.SecureRandom;
 import java.time.Instant;
@@ -24,6 +26,7 @@ import java.util.Optional;
  * n'ouvre jamais de session.
  */
 @Service
+@Component
 public class AccountDeletionCodeService {
 
     private static final Logger logger = LoggerFactory.getLogger(AccountDeletionCodeService.class);
@@ -46,16 +49,16 @@ public class AccountDeletionCodeService {
 
     /** Envoie un code ; reste silencieux si le compte n'existe pas, n'est pas actif ou vient d'en recevoir un. */
     public void requestCode(String email) {
-        Optional<String> normalized = normalize(email);
-        if (normalized.isEmpty() || JoutioConstants.SYSTEM_USER_EMAIL.equalsIgnoreCase(normalized.get())) {
+        EmailAddress normalized = new EmailAddress(email);
+        if (JoutioConstants.SYSTEM_USER_EMAIL.equalsIgnoreCase(normalized.value())) {
             return;
         }
-        Optional<User> user = users.findByEmail(normalized.get());
+        Optional<User> user = users.findByEmail(normalized);
         if (user.isEmpty() || user.get().status() != AccountStatus.ACTIVE) {
             return;
         }
         Instant now = Instant.now();
-        Optional<AccountDeletionCode> existing = codes.findByEmail(normalized.get());
+        Optional<AccountDeletionCode> existing = codes.findByEmail(normalized);
         if (existing.isPresent() && existing.get().isRecent(now)) {
             logger.info("Account deletion code requested too soon - ignored");
             return;
@@ -63,7 +66,7 @@ public class AccountDeletionCodeService {
 
         String code = String.format(Locale.ROOT, "%06d", RANDOM.nextInt(1_000_000));
         codes.save(new AccountDeletionCode(
-                normalized.get(),
+                normalized,
                 user.get().userId(),
                 passwordEncoder.encode(code),
                 0,
@@ -71,33 +74,26 @@ public class AccountDeletionCodeService {
                 now,
                 null));
         try {
-            emailSender.sendAccountDeletionCode(normalized.get(), code, LoginCodeRules.TTL);
+            emailSender.sendAccountDeletionCode(normalized, code, LoginCodeRules.TTL);
         } catch (RuntimeException exception) {
-            codes.deleteByEmail(normalized.get());
+            codes.deleteByEmail(normalized);
             logger.error("Failed to send account deletion code", exception);
         }
     }
 
     /** Vérifie et consomme le code. Toute erreur est volontairement générique. */
     public void verifyCode(String email, String code) {
-        String normalized = normalize(email).orElse("");
+        EmailAddress normalized = new EmailAddress(email);
         Instant now = Instant.now();
         AccountDeletionCode stored = codes.findByEmail(normalized)
-                .orElseThrow(() -> new UserProblems.InvalidAccountDeletionCodeProblem(normalized));
+                .orElseThrow(() -> new UserProblems.InvalidAccountDeletionCodeProblem(normalized.value()));
         if (!stored.isActive(now) || !stored.hasAttemptsLeft()) {
-            throw new UserProblems.InvalidAccountDeletionCodeProblem(normalized);
+            throw new UserProblems.InvalidAccountDeletionCodeProblem(normalized.value());
         }
         if (code == null || !passwordEncoder.matches(code, stored.codeHash())) {
             codes.save(stored.withFailedAttempt());
-            throw new UserProblems.InvalidAccountDeletionCodeProblem(normalized);
+            throw new UserProblems.InvalidAccountDeletionCodeProblem(normalized.value());
         }
         codes.save(stored.consume(now));
-    }
-
-    private static Optional<String> normalize(String email) {
-        if (email == null || email.isBlank()) {
-            return Optional.empty();
-        }
-        return Optional.of(email.trim().toLowerCase(Locale.ROOT));
     }
 }

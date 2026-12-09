@@ -1,4 +1,6 @@
-package com.joutio.identity.application.service;
+package com.joutio.identity.application.config;
+
+import com.joutio.identity.domain.model.EmailAddress;
 
 import java.util.Locale;
 
@@ -15,12 +17,12 @@ public record LoginCodeSettings(String devFixedCode, String loadTestEmailDomain,
         return !loadTestEmailDomain.isBlank() && !loadTestCode.isBlank();
     }
 
-    /** {@code normalizedEmail} appartient au domaine réservé, quand il est actif. */
-    public boolean isLoadTestEmail(String normalizedEmail) {
+    /** {@code email} appartient au domaine réservé, quand il est actif. */
+    public boolean isLoadTestEmail(EmailAddress email) {
         if (!loadTestEnabled()) {
             return false;
         }
         String domain = loadTestEmailDomain.trim().toLowerCase(Locale.ROOT);
-        return normalizedEmail.endsWith("@" + domain);
+        return email.value().endsWith("@" + domain);
     }
 }

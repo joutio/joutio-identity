@@ -51,8 +51,8 @@ class GoogleIdTokenVerifierTest {
     }
 
     @Test
-    void verifiesValidTokenAndNormalizesEmail() {
-        String token = token(GOOGLE_ISSUER, CLIENT_ID, "  Player@Example.COM ", true,
+    void verifiesValidTokenAndReturnsTheEmail() {
+        String token = token(GOOGLE_ISSUER, CLIENT_ID, "player@example.com", true,
                 Instant.now(), Instant.now().plusSeconds(300));
 
         GoogleIdTokenVerifier.GoogleIdentity identity = verifier.verify(token);

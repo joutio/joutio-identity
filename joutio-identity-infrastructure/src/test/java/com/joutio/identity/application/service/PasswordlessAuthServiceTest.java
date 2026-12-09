@@ -1,5 +1,7 @@
 package com.joutio.identity.application.service;
 
+import com.joutio.identity.domain.model.EmailAddress;
+import com.joutio.identity.application.config.LoginCodeSettings;
 import com.joutio.identity.domain.model.LoginCode;
 import com.joutio.identity.domain.port.in.UserCommandUseCase;
 import com.joutio.identity.domain.port.out.EmailSenderPort;
@@ -9,7 +11,6 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
-import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -52,8 +53,8 @@ class PasswordlessAuthServiceTest {
         service.requestCode("LT-0001@LoadTest.Joutio.com");
 
         assertThat(savedCode().codeHash()).isEqualTo("plain:" + CODE);
-        assertThat(savedCode().email()).isEqualTo("lt-0001@loadtest.joutio.com");
-        verify(emailSender, never()).sendLoginCode(anyString(), anyString(), any());
+        assertThat(savedCode().email()).isEqualTo(new EmailAddress("lt-0001@loadtest.joutio.com"));
+        verify(emailSender, never()).sendLoginCode(any(), anyString(), any());
     }
 
     @Test
@@ -62,7 +63,7 @@ class PasswordlessAuthServiceTest {
 
         service.requestCode("player@gmail.com");
 
-        verify(emailSender).sendLoginCode(eq("player@gmail.com"), anyString(), any());
+        verify(emailSender).sendLoginCode(eq(new EmailAddress("player@gmail.com")), anyString(), any());
     }
 
     @Test
@@ -71,7 +72,7 @@ class PasswordlessAuthServiceTest {
 
         service.requestCode("player@evil-loadtest.joutio.com");
 
-        verify(emailSender).sendLoginCode(eq("player@evil-loadtest.joutio.com"), anyString(), any());
+        verify(emailSender).sendLoginCode(eq(new EmailAddress("player@evil-loadtest.joutio.com")), anyString(), any());
     }
 
     @Test
@@ -80,7 +81,7 @@ class PasswordlessAuthServiceTest {
 
         service.requestCode("lt-0001@loadtest.joutio.com");
 
-        verify(emailSender).sendLoginCode(eq("lt-0001@loadtest.joutio.com"), anyString(), any());
+        verify(emailSender).sendLoginCode(eq(new EmailAddress("lt-0001@loadtest.joutio.com")), anyString(), any());
     }
 
     private LoginCode savedCode() {
@@ -90,7 +91,7 @@ class PasswordlessAuthServiceTest {
     }
 
     private PasswordlessAuthService service(String domain, String code) {
-        when(loginCodes.findByEmail(anyString())).thenReturn(Optional.empty());
+        when(loginCodes.findByEmail(any())).thenReturn(Optional.empty());
         LoginCodeSettings settings = new LoginCodeSettings("", domain, code);
         return new PasswordlessAuthService(loginCodes, emailSender,
                 mock(UserRepositoryPort.class), mock(UserCommandUseCase.class),

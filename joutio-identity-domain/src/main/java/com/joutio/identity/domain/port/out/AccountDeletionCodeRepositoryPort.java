@@ -1,5 +1,6 @@
 package com.joutio.identity.domain.port.out;
 
+import com.joutio.identity.domain.model.EmailAddress;
 import com.joutio.identity.domain.model.AccountDeletionCode;
 
 import java.util.Optional;
@@ -11,7 +12,7 @@ public interface AccountDeletionCodeRepositoryPort {
 
     void save(AccountDeletionCode code);
 
-    Optional<AccountDeletionCode> findByEmail(String email);
+    Optional<AccountDeletionCode> findByEmail(EmailAddress email);
 
-    void deleteByEmail(String email);
+    void deleteByEmail(EmailAddress email);
 }

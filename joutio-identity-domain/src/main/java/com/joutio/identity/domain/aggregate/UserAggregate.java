@@ -3,17 +3,15 @@ package com.joutio.identity.domain.aggregate;
 import com.joutio.identity.domain.command.UserCommand;
 import com.joutio.identity.domain.event.UserEvent;
 import com.joutio.identity.domain.exception.UserProblems;
-import com.joutio.identity.domain.identifier.UserSuspensionIdentifier;
 import com.joutio.identity.domain.entity.UserPremiumEntity;
 import com.joutio.identity.domain.entity.UserSuspensionEntity;
 import com.joutio.identity.domain.identifier.UserIdentifier;
 import com.joutio.identity.domain.identifier.UserPremiumIdentifier;
 import com.joutio.identity.domain.model.AccountStatus;
 import com.joutio.identity.domain.model.BirthDateRules;
-import com.joutio.identity.domain.model.PremiumSource;
 import com.joutio.identity.domain.model.SocialProvider;
-import com.joutio.identity.domain.model.TermsRules;
-import com.joutio.identity.domain.model.UserReportRules;
+import com.joutio.identity.domain.model.EmailAddress;
+import com.joutio.identity.domain.model.TermsVersion;
 import com.joutio.microservice.core.domain.constant.JoutioConstants;
 import org.axonframework.commandhandling.CommandHandler;
 import org.axonframework.eventsourcing.EventSourcingHandler;
@@ -21,16 +19,17 @@ import org.axonframework.modelling.command.AggregateIdentifier;
 import org.axonframework.modelling.command.AggregateLifecycle;
 import org.axonframework.spring.stereotype.Aggregate;
 import org.jmolecules.ddd.types.AggregateRoot;
+import org.jspecify.annotations.Nullable;
 
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.HashMap;
+import java.util.ArrayList;
 import java.util.HashSet;
-import java.util.Map;
+import java.util.List;
 import java.util.Set;
 
 /**
- * Le compte d'un joueur : inscription, providers liés, connexions, date de naissance, CGU, Premium, suspension,
+ * Le compte d'un joueur : inscription, providers liés, date de naissance, CGU, Premium, suspension,
  * suppression. Aucun credential : l'authentification est passwordless (code OTP email) ou sociale.
  */
 @Aggregate
@@ -38,15 +37,13 @@ public class UserAggregate implements AggregateRoot<UserAggregate, UserIdentifie
 
     @AggregateIdentifier
     private UserIdentifier userId;
-    private String email;
+    private EmailAddress email;
     private AccountStatus status;
     private final Set<SocialProvider> providers = new HashSet<>();
-    private final Map<UserSuspensionIdentifier, UserSuspensionEntity> suspensions = new HashMap<>();
-    private final Map<UserPremiumIdentifier, UserPremiumEntity> premiums = new HashMap<>();
-    private UserSuspensionIdentifier currentSuspensionId;
-    private UserPremiumIdentifier currentPremiumId;
+    private final List<UserSuspensionEntity> suspensions = new ArrayList<>();
+    private final List<UserPremiumEntity> premiums = new ArrayList<>();
     private LocalDate birthDate;
-    private String termsVersion;
+    private TermsVersion termsVersion;
 
     protected UserAggregate() {
     }
@@ -58,8 +55,6 @@ public class UserAggregate implements AggregateRoot<UserAggregate, UserIdentifie
 
     @CommandHandler
     public UserAggregate(UserCommand.RegisterUserCommand command) {
-        requireEmail(command.userId(), command.email());
-
         AggregateLifecycle.apply(new UserEvent.UserRegisteredEvent(
                 command.userId(),
                 command.email(),
@@ -98,9 +93,7 @@ public class UserAggregate implements AggregateRoot<UserAggregate, UserIdentifie
         requireNotSystemAccount();
         requireNotDeleted();
         requireNotSuspended(command.suspendedAt());
-        requireSuspensionReason(command);
-        requireNote(command.note());
-        requireSuspensionPeriod(command.suspendedAt(), command.suspendedUntil());
+        requireSuspensionEnd(command.suspendedAt(), command.suspendedUntil());
 
         AggregateLifecycle.apply(new UserEvent.UserSuspendedEvent(
                 userId,
@@ -119,7 +112,6 @@ public class UserAggregate implements AggregateRoot<UserAggregate, UserIdentifie
         if (suspension == null || suspension.isReinstated()) {
             return;
         }
-        requireNote(command.note());
 
         AggregateLifecycle.apply(new UserEvent.UserReinstatedEvent(
                 userId,
@@ -135,9 +127,8 @@ public class UserAggregate implements AggregateRoot<UserAggregate, UserIdentifie
     public void handle(UserCommand.GrantPremiumCommand command) {
         requireNotSystemAccount();
         requireNotDeleted();
-        requirePremiumSource(command.source());
         requirePremiumEnd(command.grantedAt(), command.premiumUntil());
-        if (premiums.containsKey(command.premiumId())) {
+        if (premium(command.premiumId()) != null) {
             return;
         }
         requireNoActivePremium(command.grantedAt());
@@ -157,7 +148,6 @@ public class UserAggregate implements AggregateRoot<UserAggregate, UserIdentifie
         if (premium == null || !premium.isActive(command.revokedAt())) {
             return;
         }
-        requirePremiumNote(command.note());
 
         AggregateLifecycle.apply(new UserEvent.UserPremiumRevokedEvent(
                 userId,
@@ -189,12 +179,11 @@ public class UserAggregate implements AggregateRoot<UserAggregate, UserIdentifie
     public void handle(UserCommand.AcceptTermsCommand command) {
         requireNotSystemAccount();
         requireNotDeleted();
-        String version = requireTermsVersion(command.version());
-        if (version.equals(termsVersion)) {
+        if (command.version().equals(termsVersion)) {
             return;
         }
 
-        AggregateLifecycle.apply(new UserEvent.UserTermsAcceptedEvent(userId, version, command.requestedAt()));
+        AggregateLifecycle.apply(new UserEvent.UserTermsAcceptedEvent(userId, command.version(), command.requestedAt()));
     }
 
     @EventSourcingHandler
@@ -215,25 +204,23 @@ public class UserAggregate implements AggregateRoot<UserAggregate, UserIdentifie
     @EventSourcingHandler
     void on(UserEvent.UserSuspendedEvent event) {
         this.status = AccountStatus.SUSPENDED;
-        this.suspensions.put(event.suspensionId(), new UserSuspensionEntity(event.suspensionId(), event.suspendedUntil()));
-        this.currentSuspensionId = event.suspensionId();
+        this.suspensions.add(new UserSuspensionEntity(event.suspensionId(), event.suspendedUntil()));
     }
 
     @EventSourcingHandler
     void on(UserEvent.UserReinstatedEvent event) {
         this.status = AccountStatus.ACTIVE;
-        this.suspensions.get(event.suspensionId()).reinstate(event.reinstatedAt());
+        currentSuspension().reinstate(event.reinstatedAt());
     }
 
     @EventSourcingHandler
     void on(UserEvent.UserPremiumGrantedEvent event) {
-        this.premiums.put(event.premiumId(), new UserPremiumEntity(event.premiumId(), event.premiumUntil()));
-        this.currentPremiumId = event.premiumId();
+        this.premiums.add(new UserPremiumEntity(event.premiumId(), event.premiumUntil()));
     }
 
     @EventSourcingHandler
     void on(UserEvent.UserPremiumRevokedEvent event) {
-        this.premiums.get(event.premiumId()).revoke(event.revokedAt());
+        premium(event.premiumId()).revoke(event.revokedAt());
     }
 
     @EventSourcingHandler
@@ -253,19 +240,11 @@ public class UserAggregate implements AggregateRoot<UserAggregate, UserIdentifie
         this.providers.clear();
         this.suspensions.clear();
         this.premiums.clear();
-        this.currentSuspensionId = null;
-        this.currentPremiumId = null;
         this.birthDate = null;
         this.termsVersion = null;
     }
 
     // ── Validations ──
-
-    private static void requireEmail(UserIdentifier userId, String email) {
-        if (email == null || email.isBlank() || !email.contains("@")) {
-            throw new UserProblems.InvalidEmailFormatProblem(userId.value(), email);
-        }
-    }
 
     private void requireNotSystemAccount() {
         if (JoutioConstants.SYSTEM_USER_ID.equals(userId.value())) {
@@ -293,41 +272,34 @@ public class UserAggregate implements AggregateRoot<UserAggregate, UserIdentifie
         }
     }
 
-    private UserSuspensionEntity currentSuspension() {
-        if (currentSuspensionId == null) {
+    /** La dernière suspension, levée ou non ; {@code null} si le compte n'a jamais été suspendu. */
+    private @Nullable UserSuspensionEntity currentSuspension() {
+        if (suspensions.isEmpty()) {
             return null;
         }
-        return suspensions.get(currentSuspensionId);
+        return suspensions.getLast();
     }
 
-    private UserPremiumEntity currentPremium() {
-        if (currentPremiumId == null) {
+    /** Le dernier droit accordé, retiré ou non ; {@code null} si le compte n'en a jamais eu. */
+    private @Nullable UserPremiumEntity currentPremium() {
+        if (premiums.isEmpty()) {
             return null;
         }
-        return premiums.get(currentPremiumId);
+        return premiums.getLast();
     }
 
-    private void requireSuspensionReason(UserCommand.SuspendUserCommand command) {
-        if (command.reason() == null) {
-            throw new UserProblems.InvalidSuspensionProblem(userId, "A suspension reason is required");
+    private @Nullable UserPremiumEntity premium(UserPremiumIdentifier premiumId) {
+        for (UserPremiumEntity premium : premiums) {
+            if (premium.getId().equals(premiumId)) {
+                return premium;
+            }
         }
+        return null;
     }
 
-    private void requireNote(String note) {
-        UserReportRules.noteViolation(note).ifPresent(detail -> {
-            throw new UserProblems.InvalidSuspensionProblem(userId, detail);
-        });
-    }
-
-    private void requireSuspensionPeriod(Instant suspendedAt, Instant until) {
-        UserReportRules.suspensionViolation(suspendedAt, until).ifPresent(detail -> {
-            throw new UserProblems.InvalidSuspensionProblem(userId, detail);
-        });
-    }
-
-    private void requirePremiumSource(PremiumSource source) {
-        if (source == null) {
-            throw new UserProblems.InvalidPremiumGrantProblem(userId, "A source is required");
+    private void requireSuspensionEnd(Instant suspendedAt, @Nullable Instant until) {
+        if (until != null && !until.isAfter(suspendedAt)) {
+            throw new UserProblems.InvalidSuspensionProblem(userId, "Suspension end must be in the future");
         }
     }
 
@@ -335,12 +307,6 @@ public class UserAggregate implements AggregateRoot<UserAggregate, UserIdentifie
         if (until != null && !until.isAfter(grantedAt)) {
             throw new UserProblems.InvalidPremiumGrantProblem(userId, "The premium end must be in the future");
         }
-    }
-
-    private void requirePremiumNote(String note) {
-        UserReportRules.noteViolation(note).ifPresent(detail -> {
-            throw new UserProblems.InvalidPremiumGrantProblem(userId, detail);
-        });
     }
 
     private void requireValidBirthDate(LocalDate date, LocalDate today) {
@@ -353,18 +319,6 @@ public class UserAggregate implements AggregateRoot<UserAggregate, UserIdentifie
         if (!BirthDateRules.oldEnough(date, today)) {
             throw new UserProblems.UnderageProblem(userId);
         }
-    }
-
-    /** La version acceptée, sans espaces autour ; vide ou trop longue → problème. */
-    private String requireTermsVersion(String version) {
-        if (version == null) {
-            throw new UserProblems.InvalidTermsVersionProblem(userId);
-        }
-        String trimmed = version.trim();
-        if (trimmed.isEmpty() || trimmed.length() > TermsRules.MAX_VERSION_LENGTH) {
-            throw new UserProblems.InvalidTermsVersionProblem(userId);
-        }
-        return trimmed;
     }
 
 }

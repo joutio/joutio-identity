@@ -1,5 +1,6 @@
 package com.joutio.identity.infrastructure.out.persistence.adapter;
 
+import com.joutio.identity.domain.model.EmailAddress;
 import com.joutio.identity.domain.model.LoginCode;
 import com.joutio.identity.domain.port.out.LoginCodeRepositoryPort;
 import com.joutio.identity.infrastructure.out.persistence.entity.LoginCodeJpaEntity;
@@ -24,7 +25,7 @@ public class LoginCodeRepositoryAdapter implements LoginCodeRepositoryPort {
     @Override
     public void save(LoginCode code) {
         LoginCodeJpaEntity entity = new LoginCodeJpaEntity();
-        entity.setEmail(code.email());
+        entity.setEmail(code.email().value());
         entity.setCodeHash(code.codeHash());
         entity.setAttempts(code.attempts());
         entity.setExpiresAt(code.expiresAt());
@@ -34,9 +35,9 @@ public class LoginCodeRepositoryAdapter implements LoginCodeRepositoryPort {
     }
 
     @Override
-    public Optional<LoginCode> findByEmail(String email) {
-        return codes.findById(email).map(entity -> new LoginCode(
-                entity.getEmail(),
+    public Optional<LoginCode> findByEmail(EmailAddress email) {
+        return codes.findById(email.value()).map(entity -> new LoginCode(
+                new EmailAddress(entity.getEmail()),
                 entity.getCodeHash(),
                 entity.getAttempts(),
                 entity.getExpiresAt(),
@@ -45,13 +46,13 @@ public class LoginCodeRepositoryAdapter implements LoginCodeRepositoryPort {
     }
 
     @Override
-    public void deleteByEmail(String email) {
-        codes.deleteById(email);
+    public void deleteByEmail(EmailAddress email) {
+        codes.deleteById(email.value());
     }
 
     @Override
     @Transactional
-    public void deleteByEmailCreatedBefore(String email, Instant cutoff) {
-        codes.deleteByEmailAndCreatedAtBefore(email, cutoff);
+    public void deleteByEmailCreatedBefore(EmailAddress email, Instant cutoff) {
+        codes.deleteByEmailAndCreatedAtBefore(email.value(), cutoff);
     }
 }

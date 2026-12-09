@@ -6,7 +6,8 @@ import com.joutio.identity.domain.port.out.AccessRevocationPort;
 import com.joutio.identity.domain.port.out.UserRepositoryPort;
 import com.joutio.identity.domain.query.User;
 import com.joutio.identity.domain.query.UserSuspension;
-import org.springframework.stereotype.Service;
+import org.jmolecules.ddd.annotation.Service;
+import org.springframework.stereotype.Component;
 
 import java.util.Optional;
 
@@ -15,6 +16,7 @@ import java.util.Optional;
  * depuis réintégré ou re-suspendu : seule la suspension en cours compte.
  */
 @Service
+@Component
 public class AccountAccessRevocationService {
 
     private final UserRepositoryPort users;

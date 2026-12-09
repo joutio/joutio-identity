@@ -1,4 +1,4 @@
-package com.joutio.identity.infrastructure.in.scheduler;
+package com.joutio.identity.application.service;
 
 import com.joutio.identity.domain.command.UserCommand;
 import com.joutio.identity.domain.identifier.UserIdentifier;
@@ -19,20 +19,20 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-class SuspensionExpirySweeperTest {
+class SuspensionExpiryServiceTest {
 
     private static final UserIdentifier USER = new UserIdentifier("user-1");
 
     private final UserRepositoryPort users = mock(UserRepositoryPort.class);
     private final CommandGateway commands = mock(CommandGateway.class);
-    private final SuspensionExpirySweeper sweeper = new SuspensionExpirySweeper(users, commands);
+    private final SuspensionExpiryService service = new SuspensionExpiryService(users, commands);
 
     @Test
     void expiredSuspensions_areReinstatedBySystem() {
         when(users.findExpiredSuspensions(any())).thenReturn(List.of(USER));
         when(commands.send(any())).thenReturn(CompletableFuture.completedFuture(null));
 
-        sweeper.reinstateExpiredSuspensions();
+        service.reinstateExpiredSuspensions();
 
         ArgumentCaptor<UserCommand.ReinstateUserCommand> captor =
                 ArgumentCaptor.forClass(UserCommand.ReinstateUserCommand.class);
@@ -47,7 +47,7 @@ class SuspensionExpirySweeperTest {
     void noExpiredSuspension_sendsNoCommand() {
         when(users.findExpiredSuspensions(any())).thenReturn(List.of());
 
-        sweeper.reinstateExpiredSuspensions();
+        service.reinstateExpiredSuspensions();
 
         verify(commands, never()).send(any());
     }

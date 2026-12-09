@@ -1,5 +1,8 @@
 package com.joutio.identity.infrastructure.out.persistence.mapper;
 
+import com.joutio.identity.domain.model.TermsVersion;
+import com.joutio.identity.domain.model.ModerationNote;
+import com.joutio.identity.domain.model.EmailAddress;
 import com.joutio.identity.domain.identifier.UserIdentifier;
 import com.joutio.identity.domain.identifier.UserPremiumIdentifier;
 import com.joutio.identity.domain.identifier.UserSuspensionIdentifier;
@@ -28,10 +31,10 @@ class UserJpaEntityMapperTest {
     private static final UserIdentifier ADMIN = new UserIdentifier("admin-1");
 
     private final UserSuspension past = new UserSuspension(new UserSuspensionIdentifier("s1"),
-            UserSuspensionReason.SPAM, "first", ADMIN, AT, AT.plusSeconds(60), AT.plusSeconds(60), ADMIN,
-            SuspensionReinstatementReason.EXPIRED, "expired");
+            UserSuspensionReason.SPAM, new ModerationNote("first"), ADMIN, AT, AT.plusSeconds(60), AT.plusSeconds(60), ADMIN,
+            SuspensionReinstatementReason.EXPIRED, new ModerationNote("expired"));
     private final UserSuspension current = new UserSuspension(new UserSuspensionIdentifier("s2"),
-            UserSuspensionReason.HARASSMENT, "second", ADMIN, AT.plusSeconds(120), AT.plusSeconds(3600), null, null,
+            UserSuspensionReason.HARASSMENT, new ModerationNote("second"), ADMIN, AT.plusSeconds(120), AT.plusSeconds(3600), null, null,
             null, null);
     private final UserPremium premium = new UserPremium(new UserPremiumIdentifier("p1"), PremiumSource.MANUAL, null,
             ADMIN, AT, null, null, null);
@@ -66,14 +69,14 @@ class UserJpaEntityMapperTest {
     private User user(List<UserSuspension> suspensions) {
         return User.builder()
                 .userId(new UserIdentifier("u1"))
-                .email("u1@joutio.test")
+                .email(new EmailAddress("u1@joutio.test"))
                 .linkedSocialAccounts(Set.of(SocialProvider.GOOGLE))
                 .createdAt(AT)
                 .status(AccountStatus.SUSPENDED)
                 .suspensions(suspensions)
                 .premiums(List.of(premium))
                 .birthDate(LocalDate.of(2000, 1, 1))
-                .termsVersion("2026-11")
+                .termsVersion(new TermsVersion("2026-11"))
                 .termsAcceptedAt(AT)
                 .version(7)
                 .build();

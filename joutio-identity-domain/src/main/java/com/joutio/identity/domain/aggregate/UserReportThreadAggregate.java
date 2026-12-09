@@ -7,9 +7,7 @@ import com.joutio.identity.domain.exception.UserReportProblems;
 import com.joutio.identity.domain.identifier.UserIdentifier;
 import com.joutio.identity.domain.identifier.UserReportIdentifier;
 import com.joutio.identity.domain.identifier.UserReportThreadIdentifier;
-import com.joutio.identity.domain.model.UserReportReason;
 import com.joutio.identity.domain.model.UserReportResult;
-import com.joutio.identity.domain.model.UserReportRules;
 import org.axonframework.commandhandling.CommandHandler;
 import org.axonframework.eventsourcing.EventSourcingHandler;
 import org.axonframework.modelling.command.AggregateCreationPolicy;
@@ -19,10 +17,9 @@ import org.axonframework.modelling.command.CreationPolicy;
 import org.axonframework.spring.stereotype.Aggregate;
 import org.jmolecules.ddd.types.AggregateRoot;
 
-import java.util.HashMap;
-import java.util.Map;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 
 /**
  * Les signalements d'un joueur sur un autre ({@link UserReportThreadIdentifier#between}) : un seul ouvert à la fois ;
@@ -34,7 +31,7 @@ public class UserReportThreadAggregate implements AggregateRoot<UserReportThread
     @AggregateIdentifier
     private UserReportThreadIdentifier threadId;
     private UserIdentifier targetUserId;
-    private final Map<UserReportIdentifier, UserReportEntity> reports = new HashMap<>();
+    private final List<UserReportEntity> reports = new ArrayList<>();
 
     protected UserReportThreadAggregate() {
     }
@@ -52,7 +49,6 @@ public class UserReportThreadAggregate implements AggregateRoot<UserReportThread
             return new UserReportResult(open.get().getId(), false);
         }
         requireNotSelfReport(command);
-        requireValidReport(command.reportId(), command.reasons(), command.comment());
 
         AggregateLifecycle.apply(new UserReportEvent.UserReportedEvent(
                 command.threadId(),
@@ -74,7 +70,6 @@ public class UserReportThreadAggregate implements AggregateRoot<UserReportThread
         if (!report.isOpen()) {
             return;
         }
-        requireNote(command.reportId(), command.note());
 
         AggregateLifecycle.apply(new UserReportEvent.UserReportReviewedEvent(
                 command.threadId(),
@@ -90,16 +85,16 @@ public class UserReportThreadAggregate implements AggregateRoot<UserReportThread
     void on(UserReportEvent.UserReportedEvent event) {
         this.threadId = event.threadId();
         this.targetUserId = event.targetUserId();
-        this.reports.put(event.reportId(), new UserReportEntity(event.reportId()));
+        this.reports.add(new UserReportEntity(event.reportId()));
     }
 
     @EventSourcingHandler
     void on(UserReportEvent.UserReportReviewedEvent event) {
-        reports.get(event.reportId()).review(event.status());
+        requireReport(event.reportId()).review(event.status());
     }
 
     private Optional<UserReportEntity> openReport() {
-        for (UserReportEntity report : reports.values()) {
+        for (UserReportEntity report : reports) {
             if (report.isOpen()) {
                 return Optional.of(report);
             }
@@ -108,28 +103,17 @@ public class UserReportThreadAggregate implements AggregateRoot<UserReportThread
     }
 
     private UserReportEntity requireReport(UserReportIdentifier reportId) {
-        UserReportEntity report = reports.get(reportId);
-        if (report == null) {
-            throw new UserReportProblems.UserReportNotFoundProblem(reportId);
+        for (UserReportEntity report : reports) {
+            if (report.getId().equals(reportId)) {
+                return report;
+            }
         }
-        return report;
+        throw new UserReportProblems.UserReportNotFoundProblem(reportId);
     }
 
     private static void requireNotSelfReport(UserReportCommand.ReportUserCommand command) {
-        UserReportRules.selfReportViolation(command.targetUserId(), command.reporterId()).ifPresent(detail -> {
-            throw new UserReportProblems.InvalidUserReportProblem(command.reportId(), detail);
-        });
-    }
-
-    private static void requireValidReport(UserReportIdentifier reportId, Set<UserReportReason> reasons, String comment) {
-        UserReportRules.reportViolation(reasons, comment).ifPresent(detail -> {
-            throw new UserReportProblems.InvalidUserReportProblem(reportId, detail);
-        });
-    }
-
-    private static void requireNote(UserReportIdentifier reportId, String note) {
-        UserReportRules.noteViolation(note).ifPresent(detail -> {
-            throw new UserReportProblems.InvalidUserReportProblem(reportId, detail);
-        });
+        if (command.targetUserId().equals(command.reporterId())) {
+            throw new UserReportProblems.InvalidUserReportProblem("A player cannot report themselves");
+        }
     }
 }

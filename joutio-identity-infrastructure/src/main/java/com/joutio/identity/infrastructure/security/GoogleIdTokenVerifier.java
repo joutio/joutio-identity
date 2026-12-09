@@ -16,7 +16,6 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.client.RestClientException;
 
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
 
 /**
@@ -79,7 +78,7 @@ public class GoogleIdTokenVerifier {
             throw new GoogleAuthProblems.InvalidGoogleTokenProblem();
         }
 
-        return new GoogleIdentity(jwt.getSubject(), email.trim().toLowerCase(Locale.ROOT));
+        return new GoogleIdentity(jwt.getSubject(), email);
     }
 
     private static JwtDecoder buildDecoder(String clientId) {

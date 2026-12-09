@@ -22,7 +22,6 @@ import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.util.HexFormat;
 import java.util.List;
-import java.util.Locale;
 
 /**
  * Vérifie un access token Facebook émis par le login classique Android.
@@ -165,7 +164,7 @@ public class FacebookAccessTokenVerifier {
         if (!StringUtils.hasText(email)) {
             throw new FacebookAuthProblems.FacebookEmailMissingProblem();
         }
-        return email.trim().toLowerCase(Locale.ROOT);
+        return email;
     }
 
     private String appSecretProof(String accessToken) {

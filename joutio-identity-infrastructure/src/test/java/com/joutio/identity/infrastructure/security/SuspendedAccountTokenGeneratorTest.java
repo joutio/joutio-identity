@@ -1,5 +1,6 @@
 package com.joutio.identity.infrastructure.security;
 
+import com.joutio.identity.domain.model.EmailAddress;
 import com.joutio.identity.domain.event.UserEvent;
 import com.joutio.identity.domain.identifier.UserSuspensionIdentifier;
 import com.joutio.identity.domain.identifier.UserIdentifier;
@@ -76,6 +77,6 @@ class SuspendedAccountTokenGeneratorTest {
     }
 
     private static User active() {
-        return User.registered(new UserEvent.UserRegisteredEvent(USER, "user@joutio.dev", null, Instant.now()), 0);
+        return User.registered(new UserEvent.UserRegisteredEvent(USER, new EmailAddress("user@joutio.dev"), null, Instant.now()), 0);
     }
 }
