@@ -1,3 +1,9 @@
+## [0.3.1](https://github.com/joutio/joutio-identity/compare/v0.3.0...v0.3.1) (2026-12-09)
+
+### Bug Fixes
+
+* **identity:** serialise value objects with SDK 0.4.2 ([dde37c7](https://github.com/joutio/joutio-identity/commit/dde37c7fb31ca3407c15f18a0dd02ef5f6f16bad))
+
 ## [0.3.0](https://github.com/joutio/joutio-identity/compare/v0.2.0...v0.3.0) (2026-12-09)
 
 ### ⚠ BREAKING CHANGES
