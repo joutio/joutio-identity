@@ -1,3 +1,17 @@
+## [0.2.0](https://github.com/joutio/joutio-identity/compare/v0.1.0...v0.2.0) (2026-12-09)
+
+### ⚠ BREAKING CHANGES
+
+* **identity:** model the account as a DDD aggregate with domain facts
+
+### Bug Fixes
+
+* **deps:** pin the published joutio-parent 0.3.0 ([0af6500](https://github.com/joutio/joutio-identity/commit/0af65008caf045650a82fb09a71578da4bbc6d35))
+
+### Code Refactoring
+
+* **identity:** model the account as a DDD aggregate with domain facts ([0743561](https://github.com/joutio/joutio-identity/commit/0743561d5561dbdb5a0184b25ac01511e9d73ba2))
+
 ## [0.1.0](https://github.com/joutio/joutio-identity/compare/v0.0.3...v0.1.0) (2026-12-08)
 
 ### ⚠ BREAKING CHANGES
