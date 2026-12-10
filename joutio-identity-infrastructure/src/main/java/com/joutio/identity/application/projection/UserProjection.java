@@ -1,29 +1,26 @@
 package com.joutio.identity.application.projection;
 
+import com.joutio.identity.domain.query.UserAccount;
+import com.joutio.identity.domain.query.UserStatus;
 import com.joutio.identity.application.service.AccountDeletionCleanupService;
 import com.joutio.identity.domain.event.UserEvent;
 import com.joutio.identity.domain.exception.UserProblems;
 import com.joutio.identity.domain.port.out.UserRepositoryPort;
 import com.joutio.identity.domain.query.User;
-import com.joutio.identity.domain.query.UserAccountEvent;
 import com.joutio.identity.domain.query.UserQuery.GetUserQuery;
 import com.joutio.identity.domain.query.UserQuery.GetUserStatusQuery;
-import com.joutio.identity.domain.query.UserStatusEvent;
-import com.joutio.microservice.core.domain.model.event.EventEnvelope;
 import org.axonframework.config.ProcessingGroup;
 import org.axonframework.eventhandling.EventHandler;
 import org.axonframework.eventhandling.SequenceNumber;
-import org.axonframework.eventhandling.Timestamp;
 import org.axonframework.queryhandling.QueryUpdateEmitter;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Instant;
 
 /**
  * Les comptes servis ({@code user_entry}) : chaque {@link UserEvent} s'applique au compte ({@link User#apply}), qui est
- * enregistré, puis sa part du joueur ({@link UserAccountEvent}) est poussée aux abonnés de {@link GetUserQuery} et sa
- * part publique ({@link UserStatusEvent}) à ceux de {@link GetUserStatusQuery}, au commit. La suppression nettoie
+ * enregistré, puis sa part du joueur ({@link UserAccount}) est poussée aux abonnés de {@link GetUserQuery} et sa
+ * part publique ({@link UserStatus}) à ceux de {@link GetUserStatusQuery}, au commit. La suppression nettoie
  * d'abord les données locales du compte, qui porte encore son email.
  */
 @Component
@@ -44,26 +41,34 @@ public class UserProjection {
 
     @EventHandler
     @Transactional
-    public void on(UserEvent.UserRegisteredEvent event, @SequenceNumber long sequence, @Timestamp Instant at) {
-        users.save(User.registered(event, sequence));
-        emit(event, sequence, at);
+    public void on(UserEvent.UserRegisteredEvent event, @SequenceNumber long sequence) {
+        User user = User.registered(event, sequence);
+        users.save(user);
+        pushAccount(user);
+        pushStatus(user);
     }
 
     @EventHandler
     @Transactional
-    public void on(UserEvent.UserAccountDeletedEvent event, @SequenceNumber long sequence, @Timestamp Instant at) {
+    public void on(UserEvent.UserAccountDeletedEvent event, @SequenceNumber long sequence) {
         User user = find(event);
         deletionCleanup.cleanup(user, event);
-        users.save(user.apply(event, sequence));
-        emit(event, sequence, at);
+        User deleted = user.apply(event, sequence);
+        users.save(deleted);
+        pushAccount(deleted);
+        emitter.complete(GetUserStatusQuery.class, query -> query.userId().equals(deleted.userId()));
     }
 
     @EventHandler
     @Transactional
-    public void on(UserEvent event, @SequenceNumber long sequence, @Timestamp Instant at) {
+    public void on(UserEvent event, @SequenceNumber long sequence) {
         User user = find(event);
-        users.save(user.apply(event, sequence));
-        emit(event, sequence, at);
+        User next = user.apply(event, sequence);
+        users.save(next);
+        pushAccount(next);
+        if (!UserStatus.of(next).sameForOthers(UserStatus.of(user))) {
+            pushStatus(next);
+        }
     }
 
     private User find(UserEvent event) {
@@ -71,14 +76,13 @@ public class UserProjection {
                 .orElseThrow(() -> new UserProblems.UserNotFoundProblem(event.userId()));
     }
 
-    /** La part du joueur aux abonnés du compte, la part publique aux abonnés du statut, à la séquence du fait. */
-    private void emit(UserEvent event, long sequence, Instant at) {
-        String userId = event.userId().value();
-        EventEnvelope accountEnvelope = EventEnvelope.of(userId, sequence, at, UserAccountEvent.of(event));
-        emitter.emit(GetUserQuery.class, query -> query.userId().equals(event.userId()), accountEnvelope);
-        UserStatusEvent.of(event).ifPresent(publicEvent -> {
-            EventEnvelope publicEnvelope = EventEnvelope.of(userId, sequence, at, publicEvent);
-            emitter.emit(GetUserStatusQuery.class, query -> query.userId().equals(event.userId()), publicEnvelope);
-        });
+    /** La part du joueur aux abonnés du compte. */
+    private void pushAccount(User user) {
+        emitter.emit(GetUserQuery.class, query -> query.userId().equals(user.userId()), UserAccount.of(user));
+    }
+
+    /** La part publique aux abonnés du statut, seulement quand elle change. */
+    private void pushStatus(User user) {
+        emitter.emit(GetUserStatusQuery.class, query -> query.userId().equals(user.userId()), UserStatus.of(user));
     }
 }

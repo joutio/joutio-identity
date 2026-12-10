@@ -19,7 +19,7 @@ import java.util.Set;
 /**
  * Le compte vu par son joueur ({@code GetUserQuery}, ressource {@code account}, filtre d'accès du BFF), tiré du compte
  * complet ({@link #of(User)}) : la suspension et le droit Premium en cours, sans note interne ni auteur. Puis
- * {@link UserAccountEvent}.
+ * compte entier.
  *
  * @param version séquence du dernier fait du compte
  */

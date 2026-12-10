@@ -8,15 +8,14 @@ public interface UserQuery {
 
     /**
      * Le compte vu par son joueur ({@link UserAccount}, {@code null} s'il n'existe pas ; un compte supprimé reste servi,
-     * {@code DELETED}), puis chaque {@link UserAccountEvent} en {@code EventEnvelope}. Ressource privée {@code account}
+     * {@code DELETED}), puis le compte entier à chaque changement. Ressource privée {@code account}
      * et filtre d'accès du BFF.
      */
     record GetUserQuery(UserIdentifier userId) implements UserQuery {
     }
 
     /**
-     * Le statut public ({@link UserStatus}, lu depuis le compte, {@code null} pour un compte inconnu ou supprimé), puis
-     * chaque {@link UserStatusEvent} en {@code EventEnvelope}. Ressource {@code user-status}.
+     * Le statut public ({@link UserStatus}, lu depuis le compte, {@code null} pour un compte inconnu ou supprimé), puis le statut entier à chaque changement public. Ressource {@code user-status}.
      */
     record GetUserStatusQuery(UserIdentifier userId) implements UserQuery {
     }

@@ -13,9 +13,9 @@ import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class UserStatusTest {
@@ -40,18 +40,19 @@ class UserStatusTest {
     }
 
     @Test
-    void aPrivateFact_hasNoPublicEvent() {
-        Optional<UserStatusEvent> event = UserStatusEvent.of(
-                new UserEvent.UserBirthDateUpdatedEvent(USER, LocalDate.of(2000, 1, 1), USER, AT));
+    void aPrivateFact_leavesWhatOthersSee() {
+        User user = User.registered(new UserEvent.UserRegisteredEvent(USER, EMAIL, null, AT), 0);
+        User next = user.apply(new UserEvent.UserBirthDateUpdatedEvent(USER, LocalDate.of(2000, 1, 1), USER, AT), 1);
 
-        assertTrue(event.isEmpty());
+        assertTrue(UserStatus.of(next).sameForOthers(UserStatus.of(user)));
     }
 
     @Test
-    void aSuspension_isPublic() {
-        Optional<UserStatusEvent> event = UserStatusEvent.of(new UserEvent.UserSuspendedEvent(USER, EMAIL,
-                new UserSuspensionIdentifier("s1"), UserSuspensionReason.SPAM, new ModerationNote("note"), ADMIN, AT, UNTIL));
+    void aSuspension_changesWhatOthersSee() {
+        User user = User.registered(new UserEvent.UserRegisteredEvent(USER, EMAIL, null, AT), 0);
+        User next = user.apply(new UserEvent.UserSuspendedEvent(USER, EMAIL, new UserSuspensionIdentifier("s1"),
+                UserSuspensionReason.SPAM, new ModerationNote("note"), ADMIN, AT, UNTIL), 1);
 
-        assertEquals(Optional.of(new UserStatusEvent.UserStatusSuspendedEvent(USER, UNTIL)), event);
+        assertFalse(UserStatus.of(next).sameForOthers(UserStatus.of(user)));
     }
 }

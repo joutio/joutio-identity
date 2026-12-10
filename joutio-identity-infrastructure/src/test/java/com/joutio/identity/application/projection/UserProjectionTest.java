@@ -1,5 +1,9 @@
 package com.joutio.identity.application.projection;
 
+import com.joutio.identity.domain.query.UserAccount;
+import com.joutio.identity.domain.query.UserStatus;
+import java.time.LocalDate;
+import static org.mockito.Mockito.never;
 import com.joutio.identity.domain.model.ModerationNote;
 import com.joutio.identity.domain.model.EmailAddress;
 import com.joutio.identity.application.service.AccountDeletionCleanupService;
@@ -7,15 +11,11 @@ import com.joutio.identity.domain.event.UserEvent;
 import com.joutio.identity.domain.identifier.AccountDeletionIdentifier;
 import com.joutio.identity.domain.identifier.UserSuspensionIdentifier;
 import com.joutio.identity.domain.identifier.UserIdentifier;
-import com.joutio.identity.domain.identifier.UserPremiumIdentifier;
 import com.joutio.identity.domain.model.AccountStatus;
 import com.joutio.identity.domain.model.UserSuspensionReason;
 import com.joutio.identity.domain.port.out.UserRepositoryPort;
 import com.joutio.identity.domain.query.User;
-import com.joutio.identity.domain.query.UserAccountEvent;
 import com.joutio.identity.domain.query.UserQuery;
-import com.joutio.identity.domain.query.UserStatusEvent;
-import com.joutio.microservice.core.domain.model.event.EventEnvelope;
 import org.axonframework.queryhandling.QueryUpdateEmitter;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -42,32 +42,29 @@ class UserProjectionTest {
     private final UserProjection projection = new UserProjection(users, deletionCleanup, emitter);
 
     @Test
-    void registration_savesTheNewAccountAndEmitsTheEvent() {
+    void registration_savesTheNewAccountAndPushesIt() {
         UserEvent.UserRegisteredEvent event = new UserEvent.UserRegisteredEvent(USER, EMAIL, null, AT);
 
-        projection.on(event, 0, AT);
+        projection.on(event, 0);
 
         verify(users).save(User.registered(event, 0));
-        assertThat(emitted().payload()).isEqualTo(UserAccountEvent.of(event));
+        assertThat(emitted()).isEqualTo(UserAccount.of(User.registered(event, 0)));
     }
 
     @Test
-    void anEvent_isAppliedToTheAccountAndEmittedAtItsSequence() {
+    void anEvent_isAppliedToTheAccountAndPushedAtItsSequence() {
         when(users.findById(USER)).thenReturn(Optional.of(activeUser()));
         UserEvent.UserSuspendedEvent event = new UserEvent.UserSuspendedEvent(USER, EMAIL,
                 new UserSuspensionIdentifier("s1"), UserSuspensionReason.HARASSMENT, new ModerationNote("internal"),
                 new UserIdentifier("admin-1"), AT, null);
 
-        projection.on(event, 12, AT);
+        projection.on(event, 12);
 
         ArgumentCaptor<User> saved = ArgumentCaptor.forClass(User.class);
         verify(users).save(saved.capture());
         assertThat(saved.getValue().status()).isEqualTo(AccountStatus.SUSPENDED);
         assertThat(saved.getValue().version()).isEqualTo(12);
-        EventEnvelope envelope = emitted();
-        assertThat(envelope.aggregateId()).isEqualTo("user-1");
-        assertThat(envelope.sequenceNumber()).isEqualTo(12);
-        assertThat(envelope.payload()).isEqualTo(UserAccountEvent.of(event));
+        assertThat(emitted()).isEqualTo(UserAccount.of(saved.getValue()));
     }
 
     @Test
@@ -77,34 +74,44 @@ class UserProjectionTest {
         UserEvent.UserAccountDeletedEvent event = new UserEvent.UserAccountDeletedEvent(USER,
                 new AccountDeletionIdentifier("deletion-1"), AT);
 
-        projection.on(event, 9, AT);
+        projection.on(event, 9);
 
         verify(deletionCleanup).cleanup(user, event);
         ArgumentCaptor<User> saved = ArgumentCaptor.forClass(User.class);
         verify(users).save(saved.capture());
         assertThat(saved.getValue().status()).isEqualTo(AccountStatus.DELETED);
         assertThat(saved.getValue().email()).isEqualTo(new EmailAddress("deleted-user-1@invalid.local"));
-        assertThat(emitted().payload()).isEqualTo(new UserAccountEvent.UserAccountDeletedEvent(USER));
+        assertThat(emitted()).isEqualTo(UserAccount.of(saved.getValue()));
+        verify(emitter).complete(eq(UserQuery.GetUserStatusQuery.class), any());
     }
 
     @Test
-    void aPublicFact_isAlsoEmittedToTheStatusSubscribers() {
+    void aPublicChange_isAlsoPushedToTheStatusSubscribers() {
         when(users.findById(USER)).thenReturn(Optional.of(activeUser()));
 
-        projection.on(new UserEvent.UserPremiumRevokedEvent(USER, new UserPremiumIdentifier("premium-1"), null,
-                new UserIdentifier("admin-1"), AT), 4, AT);
+        projection.on(new UserEvent.UserSuspendedEvent(USER, EMAIL, new UserSuspensionIdentifier("s1"),
+                UserSuspensionReason.SPAM, new ModerationNote("internal"), new UserIdentifier("admin-1"), AT, null), 4);
 
         ArgumentCaptor<Object> update = ArgumentCaptor.forClass(Object.class);
         verify(emitter).emit(eq(UserQuery.GetUserStatusQuery.class), any(), update.capture());
-        EventEnvelope envelope = (EventEnvelope) update.getValue();
-        assertThat(envelope.sequenceNumber()).isEqualTo(4);
-        assertThat(envelope.payload()).isEqualTo(new UserStatusEvent.UserStatusPremiumRevokedEvent(USER));
+        UserStatus status = (UserStatus) update.getValue();
+        assertThat(status.status()).isEqualTo(AccountStatus.SUSPENDED);
+        assertThat(status.version()).isEqualTo(4);
     }
 
-    private EventEnvelope emitted() {
+    @Test
+    void aPrivateChange_isNotPushedToTheStatusSubscribers() {
+        when(users.findById(USER)).thenReturn(Optional.of(activeUser()));
+
+        projection.on(new UserEvent.UserBirthDateUpdatedEvent(USER, LocalDate.of(2000, 1, 1), USER, AT), 1);
+
+        verify(emitter, never()).emit(eq(UserQuery.GetUserStatusQuery.class), any(), any(Object.class));
+    }
+
+    private UserAccount emitted() {
         ArgumentCaptor<Object> update = ArgumentCaptor.forClass(Object.class);
         verify(emitter).emit(eq(UserQuery.GetUserQuery.class), any(), update.capture());
-        return (EventEnvelope) update.getValue();
+        return (UserAccount) update.getValue();
     }
 
     private static User activeUser() {
