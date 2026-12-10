@@ -1,3 +1,13 @@
+## [0.4.0](https://github.com/joutio/joutio-identity/compare/v0.3.1...v0.4.0) (2026-12-10)
+
+### ⚠ BREAKING CHANGES
+
+* **identity:** live query updates carry the query record; the read-only event types are removed.
+
+### Features
+
+* **identity:** emit the account and status values to their live queries ([7405b30](https://github.com/joutio/joutio-identity/commit/7405b30db0af336961d0a746fcf8fa0f2f471068))
+
 ## [0.3.1](https://github.com/joutio/joutio-identity/compare/v0.3.0...v0.3.1) (2026-12-09)
 
 ### Bug Fixes
