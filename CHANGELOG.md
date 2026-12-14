@@ -1,3 +1,9 @@
+## [0.4.1](https://github.com/joutio/joutio-identity/compare/v0.4.0...v0.4.1) (2026-12-14)
+
+### Bug Fixes
+
+* **deps:** bump joutio-parent to 0.6.0 ([e26c4bc](https://github.com/joutio/joutio-identity/commit/e26c4bcf6614d25e84b5bd1bdc61f86025e2a6e7))
+
 ## [0.4.0](https://github.com/joutio/joutio-identity/compare/v0.3.1...v0.4.0) (2026-12-10)
 
 ### ⚠ BREAKING CHANGES
