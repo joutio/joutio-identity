@@ -1,3 +1,9 @@
+## [0.4.2](https://github.com/joutio/joutio-identity/compare/v0.4.1...v0.4.2) (2026-12-15)
+
+### Bug Fixes
+
+* **identity:** drop the HTTP command bus endpoints with joutio-parent 0.8.0 ([4fb862f](https://github.com/joutio/joutio-identity/commit/4fb862f539236a2ea2cc4151193358205ea701e0))
+
 ## [0.4.1](https://github.com/joutio/joutio-identity/compare/v0.4.0...v0.4.1) (2026-12-14)
 
 ### Bug Fixes
