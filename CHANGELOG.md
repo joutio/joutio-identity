@@ -1,3 +1,9 @@
+## [0.4.3](https://github.com/joutio/joutio-identity/compare/v0.4.2...v0.4.3) (2026-12-15)
+
+### Bug Fixes
+
+* **identity:** publish the image on the gRPC command bus ([70253d5](https://github.com/joutio/joutio-identity/commit/70253d5d4e23cccc2195a995b500210c88df7378))
+
 ## [0.4.2](https://github.com/joutio/joutio-identity/compare/v0.4.1...v0.4.2) (2026-12-15)
 
 ### Bug Fixes
