@@ -162,10 +162,6 @@ public class AuthorizationServerConfig {
             CorsConfigurationSource corsConfigurationSource) throws Exception {
 
         http
-                .csrf(csrf -> csrf.ignoringRequestMatchers(
-                        "/command-capabilities",
-                        "/command-transport",
-                        "/spring-command-bus-connector/**"))
                 .cors(cors -> cors.configurationSource(corsConfigurationSource))
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers(
@@ -177,9 +173,6 @@ public class AuthorizationServerConfig {
                                 "/.well-known/**",
                                 "/favicon.ico",
                                 "/favicon.svg",
-                                "/command-capabilities",
-                                "/command-transport",
-                                "/spring-command-bus-connector/**",
                                 "/oauth2/**",
                                 "/login/oauth2/**")
                         .permitAll()

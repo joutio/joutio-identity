@@ -3,7 +3,6 @@ package com.joutio.identity.infrastructure.config;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.context.annotation.Primary;
 import org.springframework.security.oauth2.client.AuthorizedClientServiceOAuth2AuthorizedClientManager;
 import org.springframework.security.oauth2.client.InMemoryOAuth2AuthorizedClientService;
 import org.springframework.security.oauth2.client.OAuth2AuthorizedClientManager;
@@ -14,13 +13,12 @@ import org.springframework.security.oauth2.client.web.client.OAuth2ClientHttpReq
 import org.springframework.web.client.RestTemplate;
 
 /**
- * Beans M2M pour les appels sortants (buses distribués Axon : découverte
- * {@code /command-capabilities} des pairs).
+ * Beans M2M pour les appels sortants : jeton du client {@code server-client} pour le bus gRPC entre pods et
+ * {@code RestTemplate} de l'agent de la console Axon.
  * <p>
  * Identity a {@code microservice.resource-server.enabled=false} (elle est
  * elle-même le serveur d'autorisation, elle n'a pas besoin de valider ses
- * propres JWT). On redéclare donc localement le {@code RestTemplate @Primary}
- * tokenisé par le client {@code server-client}, sans réactiver l'auto-config
+ * propres JWT). On redéclare donc localement ces beans, sans réactiver l'auto-config
  * resource-server complète (chaîne de sécurité, JwtDecoder, converter).
  */
 @Configuration
@@ -52,7 +50,6 @@ public class ServiceToServiceRestTemplateConfig {
     }
 
     @Bean
-    @Primary
     public RestTemplate restTemplate(OAuth2AuthorizedClientManager oAuth2AuthorizedClientManager) {
         OAuth2ClientHttpRequestInterceptor interceptor =
                 new OAuth2ClientHttpRequestInterceptor(oAuth2AuthorizedClientManager);
