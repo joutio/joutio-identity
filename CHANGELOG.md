@@ -1,3 +1,15 @@
+## [0.5.0](https://github.com/joutio/joutio-identity/compare/v0.4.4...v0.5.0) (2026-12-23)
+
+### ⚠ BREAKING CHANGES
+
+* domain contracts reshaped for the BFF screens; schema reset (V1 only).
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01SY4koa9iWd37JKs7uutTNQ
+
+### Features
+
+* own account rulings, staff and sign-in records for the BFF screens ([dd3317e](https://github.com/joutio/joutio-identity/commit/dd3317e342bdbd8276681c2c9c84430c68156bdf))
+
 ## [0.4.4](https://github.com/joutio/joutio-identity/compare/v0.4.3...v0.4.4) (2026-12-15)
 
 ### Bug Fixes
