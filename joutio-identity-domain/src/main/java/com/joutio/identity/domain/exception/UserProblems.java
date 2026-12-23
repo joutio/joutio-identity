@@ -1,7 +1,9 @@
 package com.joutio.identity.domain.exception;
 
+import com.joutio.identity.domain.identifier.SignInIdentifier;
 import com.joutio.identity.domain.identifier.UserIdentifier;
 import com.joutio.identity.domain.model.BirthDateRules;
+import com.joutio.identity.domain.model.TermsVersion;
 import com.joutio.identity.domain.model.UserSuspensionReason;
 import com.joutio.identity.domain.query.User;
 import com.joutio.identity.domain.query.UserSuspension;
@@ -93,6 +95,24 @@ public interface UserProblems {
         }
     }
 
+    /** La version des CGU acceptée n'est plus celle en vigueur : le joueur relit les CGU. */
+    class TermsVersionOutdatedProblem extends UserProblem {
+        public TermsVersionOutdatedProblem(UserIdentifier userId, @Nullable TermsVersion current) {
+            super(userId.value(), "urn:joutio:identity:termsVersionOutdated", ProblemCategory.BUSINESS_INVALID_COMMAND,
+                    "Terms version outdated", "The accepted terms version is not the one in force",
+                    Map.of("termsVersion", current == null ? "" : current.value()));
+        }
+    }
+
+    /** Connexion en cours inconnue, expirée, ou d'un autre client : le joueur se reconnecte. */
+    class SignInNotFoundProblem extends BaseProblem {
+        public SignInNotFoundProblem(SignInIdentifier signInId) {
+            super("urn:joutio:identity:signInNotFound", ProblemCategory.BUSINESS_RESOURCE_MISSING,
+                    "Sign-in not found", "The sign-in is unknown or expired: sign in again",
+                    Map.of("signInId", signInId.value()));
+        }
+    }
+
     /** Version des CGU vide ou de plus de {@code TermsVersion.MAX_LENGTH} caractères. */
     class InvalidTermsVersionProblem extends BaseProblem {
         public InvalidTermsVersionProblem() {
@@ -101,19 +121,7 @@ public interface UserProblems {
         }
     }
 
-    class InvalidPremiumGrantProblem extends UserProblem {
-        public InvalidPremiumGrantProblem(UserIdentifier userId, String detail) {
-            super(userId.value(), "urn:joutio:identity:invalidPremiumGrant", ProblemCategory.VALIDATION,
-                    "Invalid premium grant", detail);
-        }
-    }
 
-    class InvalidSuspensionProblem extends UserProblem {
-        public InvalidSuspensionProblem(UserIdentifier userId, String detail) {
-            super(userId.value(), "urn:joutio:identity:invalidSuspension", ProblemCategory.VALIDATION,
-                    "Invalid suspension", detail);
-        }
-    }
 
     class AlreadySuspendedProblem extends UserProblem {
         public AlreadySuspendedProblem(UserIdentifier userId) {

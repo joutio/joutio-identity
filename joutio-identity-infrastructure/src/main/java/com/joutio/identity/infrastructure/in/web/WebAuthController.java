@@ -1,22 +1,31 @@
 package com.joutio.identity.infrastructure.in.web;
 
-import org.jmolecules.architecture.hexagonal.PrimaryAdapter;
+import com.joutio.identity.application.port.in.PasswordlessAuthUseCase;
+import com.joutio.identity.application.port.in.SignInUseCase;
+import com.joutio.identity.domain.identifier.SignInIdentifier;
+import com.joutio.identity.domain.identifier.UserIdentifier;
+import com.joutio.identity.domain.model.SignInChannel;
+import com.joutio.identity.domain.model.TermsVersion;
+import com.joutio.microservice.core.domain.model.security.JoutioPrincipal;
 import com.joutio.identity.application.service.AccountDeletionCodeService;
-import com.joutio.identity.domain.port.in.PasswordlessAuthUseCase;
 import com.joutio.identity.infrastructure.security.AuthorizationRevocationService;
 import com.joutio.identity.infrastructure.security.WebSessionService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
+import org.jmolecules.architecture.hexagonal.PrimaryAdapter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -26,8 +35,9 @@ import java.net.URI;
 /**
  * Authentification de la SPA web.
  *
- * <p>Le web collecte l'OTP dans son propre écran, puis identity établit une session
- * interactive (cookie {@code AUTH_TX}). La suite reste le flux OIDC standard
+ * <p>Le web collecte l'OTP dans son propre écran, puis identity connecte le joueur ({@link SignInUseCase}) : admis, il
+ * reçoit une session interactive (cookie {@code AUTH_TX}) ; sinon il fait d'abord ses actions requises
+ * ({@code /sign-ins/{id}/…}). La suite reste le flux OIDC standard
  * Authorization Code + PKCE ({@code /oauth2/authorize} puis {@code /oauth2/token}).
  * Le login Google web passe par le flux OAuth2 navigateur standard.</p>
  */
@@ -39,15 +49,18 @@ public class WebAuthController {
     private static final Logger logger = LoggerFactory.getLogger(WebAuthController.class);
 
     private final PasswordlessAuthUseCase passwordlessAuthUseCase;
+    private final SignInUseCase signIns;
     private final WebSessionService webSessionService;
     private final AuthorizationRevocationService authorizationRevocationService;
     private final AccountDeletionCodeService accountDeletionCodeService;
 
     public WebAuthController(PasswordlessAuthUseCase passwordlessAuthUseCase,
+                             SignInUseCase signIns,
                              WebSessionService webSessionService,
                              AuthorizationRevocationService authorizationRevocationService,
                              AccountDeletionCodeService accountDeletionCodeService) {
         this.passwordlessAuthUseCase = passwordlessAuthUseCase;
+        this.signIns = signIns;
         this.webSessionService = webSessionService;
         this.authorizationRevocationService = authorizationRevocationService;
         this.accountDeletionCodeService = accountDeletionCodeService;
@@ -85,17 +98,61 @@ public class WebAuthController {
     }
 
     /**
-     * Vérifie le code et établit la session web (cookie {@code AUTH_TX}).
+     * Vérifie le code, puis connecte le joueur : la session web (cookie {@code AUTH_TX}) s'il est admis, sinon ses
+     * actions requises, sans session.
      */
     @PostMapping("/login-with-code")
-    public ResponseEntity<WebLoginResponse> loginWithCode(@Valid @RequestBody LoginWithCodeRequest request,
-                                                          HttpServletRequest httpRequest,
-                                                          HttpServletResponse httpResponse) {
+    public ResponseEntity<WebSignInResponse> loginWithCode(@Valid @RequestBody LoginWithCodeRequest request,
+                                                           HttpServletRequest httpRequest,
+                                                           HttpServletResponse httpResponse) {
         PasswordlessAuthUseCase.AuthenticatedUser user =
                 passwordlessAuthUseCase.verifyCode(request.email(), request.code());
-        webSessionService.establishSession(user, httpRequest, httpResponse);
-        logger.info("Web session established via login code: userId={}", user.userId());
-        return ResponseEntity.ok(new WebLoginResponse(user.userId().value(), user.email().value()));
+        logger.info("Web sign-in via login code: userId={}", user.userId());
+        return respond(signIns.start(user.userId(), SignInChannel.WEB), httpRequest, httpResponse);
+    }
+
+    /** Où en est une connexion en cours (après une connexion sociale renvoyée vers l'app avec {@code signInId}). */
+    @GetMapping("/sign-ins/{signInId}")
+    public ResponseEntity<WebSignInResponse> signIn(@PathVariable String signInId,
+                                                    HttpServletRequest httpRequest,
+                                                    HttpServletResponse httpResponse) {
+        return respond(signIns.pending(new SignInIdentifier(signInId), SignInChannel.WEB), httpRequest, httpResponse);
+    }
+
+    /** La date de naissance d'une connexion en cours ; la dernière action ouvre la session. */
+    @PutMapping("/sign-ins/{signInId}/birth-date")
+    public ResponseEntity<WebSignInResponse> birthDate(@PathVariable String signInId,
+                                                       @Valid @RequestBody BirthDateRequest request,
+                                                       HttpServletRequest httpRequest,
+                                                       HttpServletResponse httpResponse) {
+        return respond(signIns.completeBirthDate(
+                new SignInIdentifier(signInId), SignInChannel.WEB, request.birthDate()), httpRequest, httpResponse);
+    }
+
+    /** Les CGU acceptées par une connexion en cours ; la dernière action ouvre la session. */
+    @PutMapping("/sign-ins/{signInId}/terms")
+    public ResponseEntity<WebSignInResponse> terms(@PathVariable String signInId,
+                                                   @Valid @RequestBody TermsRequest request,
+                                                   HttpServletRequest httpRequest,
+                                                   HttpServletResponse httpResponse) {
+        return respond(signIns.acceptTerms(new SignInIdentifier(signInId), SignInChannel.WEB,
+                new TermsVersion(request.version())), httpRequest, httpResponse);
+    }
+
+    /**
+     * Reprend la connexion de la session web quand l'autorisation est refusée en {@code interaction_required} (CGU
+     * changées) : ses actions requises, puis une session renouvelée.
+     */
+    @PostMapping("/resume")
+    public ResponseEntity<WebSignInResponse> resume(@AuthenticationPrincipal JoutioPrincipal principal,
+                                                    HttpServletRequest httpRequest,
+                                                    HttpServletResponse httpResponse) {
+        if (principal == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        logger.info("Web session resumed: userId={}", principal.getUserId());
+        return respond(signIns.start(new UserIdentifier(principal.getUserId()), SignInChannel.WEB),
+                httpRequest, httpResponse);
     }
 
     /**
@@ -134,5 +191,18 @@ public class WebAuthController {
         }
         SecurityContextHolder.clearContext();
         return ResponseEntity.noContent().build();
+    }
+
+    /** La connexion accordée ouvre la session web ; en attente, aucune session. */
+    private ResponseEntity<WebSignInResponse> respond(SignInUseCase.SignInResult result,
+                                                      HttpServletRequest httpRequest,
+                                                      HttpServletResponse httpResponse) {
+        if (result.granted()) {
+            webSessionService.establishSession(result.userId(), result.email(), httpRequest, httpResponse);
+        }
+        String signInId = result.signInId() == null ? null : result.signInId().value();
+        String termsVersion = result.termsVersion() == null ? null : result.termsVersion().value();
+        return ResponseEntity.ok(new WebSignInResponse(result.outcome(), result.userId().value(),
+                result.email().value(), signInId, result.actions(), termsVersion));
     }
 }

@@ -1,9 +1,9 @@
 package com.joutio.identity.application.service;
 
-import com.joutio.identity.domain.identifier.UserSuspensionIdentifier;
+import com.joutio.identity.application.port.out.AccessRevocationPort;
+import com.joutio.identity.application.port.out.UserRepositoryPort;
 import com.joutio.identity.domain.identifier.UserIdentifier;
-import com.joutio.identity.domain.port.out.AccessRevocationPort;
-import com.joutio.identity.domain.port.out.UserRepositoryPort;
+import com.joutio.identity.domain.identifier.UserSuspensionIdentifier;
 import com.joutio.identity.domain.query.User;
 import com.joutio.identity.domain.query.UserSuspension;
 import org.jmolecules.ddd.annotation.Service;

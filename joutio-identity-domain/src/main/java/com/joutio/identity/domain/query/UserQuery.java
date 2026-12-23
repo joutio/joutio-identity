@@ -15,17 +15,16 @@ public interface UserQuery {
     }
 
     /**
+     * Veille du compte par le fil du BFF : aucune valeur initiale ({@code null}), puis chaque {@link UserAccount} changé
+     * du joueur (Premium, suspension, date de naissance, CGU).
+     */
+    record WatchAccountQuery(UserIdentifier userId) implements UserQuery {
+    }
+
+    /**
      * Le statut public ({@link UserStatus}, lu depuis le compte, {@code null} pour un compte inconnu ou supprimé), puis le statut entier à chaque changement public. Ressource {@code user-status}.
      */
     record GetUserStatusQuery(UserIdentifier userId) implements UserQuery {
-    }
-
-    /** Les règles du compte en vigueur ({@link AccountPolicy}), communes à tous les joueurs. */
-    record GetAccountPolicyQuery() implements UserQuery {
-    }
-
-    /** Les droits effectifs d'un compte ({@link UserEntitlements}). */
-    record GetUserEntitlementsQuery(UserIdentifier userId) implements UserQuery {
     }
 
     /**

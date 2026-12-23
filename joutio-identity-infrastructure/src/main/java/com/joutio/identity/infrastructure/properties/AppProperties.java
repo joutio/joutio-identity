@@ -29,7 +29,7 @@ public record AppProperties(
     }
 
     public record Security(
-            @DefaultValue("http://localhost:5173/login") String loginPageUri,
+            @DefaultValue("http://localhost:5175/login") String loginPageUri,
             @DefaultValue OAuth2 oauth2,
             @DefaultValue Cors cors,
             @DefaultValue Session session,
@@ -37,12 +37,12 @@ public record AppProperties(
             @DefaultValue({"console", "grafana", "argocd", "swagger"}) List<String> toolClients) {
 
         public record OAuth2(
-                @DefaultValue("http://localhost:5173/login?social=success") String successRedirectUri,
-                @DefaultValue("http://localhost:5173/login?error") String failureRedirectUri) {
+                @DefaultValue("http://localhost:5175/login?social=success") String successRedirectUri,
+                @DefaultValue("http://localhost:5175/login?error") String failureRedirectUri) {
         }
 
         public record Cors(
-                @DefaultValue("http://localhost:5173") List<String> allowedOrigins) {
+                @DefaultValue("http://localhost:5175") List<String> allowedOrigins) {
         }
 
         public record Session(

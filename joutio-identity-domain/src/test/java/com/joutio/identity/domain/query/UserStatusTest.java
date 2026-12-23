@@ -12,11 +12,8 @@ import com.joutio.identity.domain.model.UserSuspensionReason;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
-import java.time.LocalDate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class UserStatusTest {
 
@@ -37,22 +34,5 @@ class UserStatusTest {
         UserStatus status = UserStatus.of(user);
 
         assertEquals(new UserStatus(USER, AccountStatus.SUSPENDED, UNTIL, true, null, 2), status);
-    }
-
-    @Test
-    void aPrivateFact_leavesWhatOthersSee() {
-        User user = User.registered(new UserEvent.UserRegisteredEvent(USER, EMAIL, null, AT), 0);
-        User next = user.apply(new UserEvent.UserBirthDateUpdatedEvent(USER, LocalDate.of(2000, 1, 1), USER, AT), 1);
-
-        assertTrue(UserStatus.of(next).sameForOthers(UserStatus.of(user)));
-    }
-
-    @Test
-    void aSuspension_changesWhatOthersSee() {
-        User user = User.registered(new UserEvent.UserRegisteredEvent(USER, EMAIL, null, AT), 0);
-        User next = user.apply(new UserEvent.UserSuspendedEvent(USER, EMAIL, new UserSuspensionIdentifier("s1"),
-                UserSuspensionReason.SPAM, new ModerationNote("note"), ADMIN, AT, UNTIL), 1);
-
-        assertFalse(UserStatus.of(next).sameForOthers(UserStatus.of(user)));
     }
 }

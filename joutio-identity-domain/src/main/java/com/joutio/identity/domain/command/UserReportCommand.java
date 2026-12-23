@@ -14,8 +14,6 @@ import org.axonframework.modelling.command.TargetAggregateIdentifier;
 import org.jmolecules.architecture.cqrs.Command;
 import org.jspecify.annotations.Nullable;
 
-import java.time.Instant;
-
 /** Commandes d'un fil de signalements ({@link UserReportThreadIdentifier#between}). */
 public sealed interface UserReportCommand {
 
@@ -32,8 +30,7 @@ public sealed interface UserReportCommand {
             @Nullable ReportComment comment,
             UserReportContext context,
             @Nullable GameIdentifier gameId,
-            UserReportSnapshot snapshot,
-            Instant reportedAt
+            UserReportSnapshot snapshot
     ) implements UserReportCommand {
     }
 
@@ -44,8 +41,7 @@ public sealed interface UserReportCommand {
             UserReportIdentifier reportId,
             UserReportResolution resolution,
             UserIdentifier reviewerId,
-            @Nullable ModerationNote note,
-            Instant reviewedAt
+            @Nullable ModerationNote note
     ) implements UserReportCommand {
     }
 }

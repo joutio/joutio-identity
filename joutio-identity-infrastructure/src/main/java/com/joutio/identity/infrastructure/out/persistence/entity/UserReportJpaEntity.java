@@ -59,9 +59,6 @@ public class UserReportJpaEntity {
     @Column(name = "target_pseudonym")
     private String targetPseudonym;
 
-    @Column(name = "target_avatar_options")
-    private String targetAvatarOptions;
-
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false)
     private UserReportStatus status;

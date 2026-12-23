@@ -1,5 +1,8 @@
 package com.joutio.identity.infrastructure.security;
 
+import com.joutio.identity.domain.identifier.UserIdentifier;
+
+import com.joutio.identity.application.port.in.SignInUseCase;
 import com.joutio.identity.application.service.SocialUserService;
 import com.joutio.identity.domain.exception.UserProblems;
 import com.joutio.identity.domain.model.SocialProvider;
@@ -28,10 +31,12 @@ public class OAuth2UserServiceImpl extends OidcUserService {
     private static final Logger logger = LoggerFactory.getLogger(OAuth2UserServiceImpl.class);
 
     private final SocialUserService socialUserService;
+    private final SignInUseCase signIns;
     private final Roles roles;
 
-    public OAuth2UserServiceImpl(SocialUserService socialUserService, Roles roles) {
+    public OAuth2UserServiceImpl(SocialUserService socialUserService, SignInUseCase signIns, Roles roles) {
         this.socialUserService = socialUserService;
+        this.signIns = signIns;
         this.roles = roles;
     }
 
@@ -58,6 +63,7 @@ public class OAuth2UserServiceImpl extends OidcUserService {
 
         try {
             User user = socialUserService.resolveOrCreate(email, socialProvider);
+            signIns.requireAdmissible(user.userId());
             return principal(user.userId().value(), user.email().value(), oidcUser, attributes);
         } catch (UserProblems.AccountSuspendedProblem exception) {
             Object userId = exception.getContext() == null ? null : exception.getContext().get("userId");
@@ -79,7 +85,7 @@ public class OAuth2UserServiceImpl extends OidcUserService {
                 oidcUser.getIdToken(),
                 oidcUser.getUserInfo(),
                 attributes,
-                roles.forUser(userId, email)
+                roles.forUser(new UserIdentifier(userId))
         );
     }
 }

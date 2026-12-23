@@ -4,7 +4,8 @@ package com.joutio.identity.infrastructure.security;
  * Connexion hébergée par identity pour les **outils techniques** (console, Grafana, ArgoCD, Swagger) : ils n'ont pas
  * le parcours joueur de l'app. Les joueurs (clients web et mobile) gardent la connexion de l'app.
  *
- * <p>La page appelle l'API web existante (code par email, Google) ; une fois la session identity ouverte, elle rejoint
+ * <p>La page demande le code par l'API web, se connecte par {@code /api/auth/tools/login-with-code} (refus d'un compte
+ * suspendu seulement : pas d'actions requises joueur) ou par Google ; une fois la session identity ouverte, elle rejoint
  * {@link #CONTINUE_PATH}, qui reprend l'autorisation mémorisée par Spring Security au moment de la redirection.</p>
  */
 public final class HostedSignIn {

@@ -6,6 +6,7 @@ import com.joutio.identity.domain.identifier.UserIdentifier;
 import com.joutio.identity.domain.identifier.UserPremiumIdentifier;
 import com.joutio.identity.domain.model.EmailAddress;
 import com.joutio.identity.domain.model.ModerationNote;
+import com.joutio.identity.domain.model.ModerationTerm;
 import com.joutio.identity.domain.model.PremiumSource;
 import com.joutio.identity.domain.model.SocialProvider;
 import com.joutio.identity.domain.model.SuspensionReinstatementReason;
@@ -15,10 +16,13 @@ import org.axonframework.modelling.command.TargetAggregateIdentifier;
 import org.jmolecules.architecture.cqrs.Command;
 import org.jspecify.annotations.Nullable;
 
-import java.time.Instant;
 import java.time.LocalDate;
 
-/** Commandes du compte. L'appelant fournit les instants et les identifiants générés : l'agrégat reste déterministe. */
+/**
+ * Commandes du compte. L'appelant fournit les identifiants générés ; l'inscription, la liaison d'un fournisseur, la
+ * date de naissance, les CGU et la suppression ne portent aucun instant : le handler date le fait
+ * ({@code GenericEventMessage.clock}). Les commandes de la console portent encore le leur.
+ */
 public sealed interface UserCommand {
 
     UserIdentifier userId();
@@ -31,8 +35,7 @@ public sealed interface UserCommand {
     record RegisterUserCommand(
             @TargetAggregateIdentifier UserIdentifier userId,
             EmailAddress email,
-            @Nullable SocialProvider provider,
-            Instant registeredAt
+            @Nullable SocialProvider provider
     ) implements UserCommand {
     }
 
@@ -40,8 +43,7 @@ public sealed interface UserCommand {
     @Command
     record LinkSocialProviderCommand(
             @TargetAggregateIdentifier UserIdentifier userId,
-            SocialProvider provider,
-            Instant linkedAt
+            SocialProvider provider
     ) implements UserCommand {
     }
 
@@ -49,12 +51,11 @@ public sealed interface UserCommand {
     @Command
     record DeleteAccountCommand(
             @TargetAggregateIdentifier UserIdentifier userId,
-            AccountDeletionIdentifier deletionId,
-            Instant deletedAt
+            AccountDeletionIdentifier deletionId
     ) implements UserCommand {
     }
 
-    /** Suspension décidée par l'administration. {@code suspendedUntil} nul = suspension définitive. */
+    /** Suspension décidée par l'administration, pour une durée ({@code term} sans durée = définitive). */
     @Command
     record SuspendUserCommand(
             @TargetAggregateIdentifier UserIdentifier userId,
@@ -62,8 +63,7 @@ public sealed interface UserCommand {
             UserSuspensionReason reason,
             @Nullable ModerationNote note,
             UserIdentifier requestedBy,
-            @Nullable Instant suspendedUntil,
-            Instant suspendedAt
+            ModerationTerm term
     ) implements UserCommand {
     }
 
@@ -73,20 +73,18 @@ public sealed interface UserCommand {
             @TargetAggregateIdentifier UserIdentifier userId,
             SuspensionReinstatementReason reason,
             @Nullable ModerationNote note,
-            UserIdentifier requestedBy,
-            Instant reinstatedAt
+            UserIdentifier requestedBy
     ) implements UserCommand {
     }
 
-    /** Accorde ou remplace le droit Premium. {@code premiumUntil} nul = sans échéance ; un droit identique actif n'émet rien. */
+    /** Accorde le droit Premium pour une durée ({@code term} sans durée = sans échéance) ; un droit déjà accordé n'émet rien. */
     @Command
     record GrantPremiumCommand(
             @TargetAggregateIdentifier UserIdentifier userId,
             UserPremiumIdentifier premiumId,
             PremiumSource source,
-            @Nullable Instant premiumUntil,
-            UserIdentifier requestedBy,
-            Instant grantedAt
+            ModerationTerm term,
+            UserIdentifier requestedBy
     ) implements UserCommand {
     }
 
@@ -95,18 +93,35 @@ public sealed interface UserCommand {
     record RevokePremiumCommand(
             @TargetAggregateIdentifier UserIdentifier userId,
             @Nullable ModerationNote note,
-            UserIdentifier requestedBy,
-            Instant revokedAt
+            UserIdentifier requestedBy
     ) implements UserCommand {
     }
 
-    /** Date de naissance ; {@code requestedAt} fixe le jour de référence du calcul d'âge. Une date identique n'émet rien. */
+    /**
+     * Nomme le compte administrateur de Joutio (console, modération) : un fait que les services recopient côté commande
+     * pour juger des droits. Sans effet sur un compte déjà staff.
+     */
+    @Command
+    record GrantStaffCommand(
+            @TargetAggregateIdentifier UserIdentifier userId,
+            UserIdentifier requestedBy
+    ) implements UserCommand {
+    }
+
+    /** Retire le rôle d'administrateur ; sans effet sur un compte qui ne l'a pas. Le compte système le garde. */
+    @Command
+    record RevokeStaffCommand(
+            @TargetAggregateIdentifier UserIdentifier userId,
+            UserIdentifier requestedBy
+    ) implements UserCommand {
+    }
+
+    /** Date de naissance ; l'âge se juge au jour de l'horloge du handler. Une date identique n'émet rien. */
     @Command
     record UpdateBirthDateCommand(
             @TargetAggregateIdentifier UserIdentifier userId,
             LocalDate birthDate,
-            UserIdentifier requestedBy,
-            Instant requestedAt
+            UserIdentifier requestedBy
     ) implements UserCommand {
     }
 
@@ -114,8 +129,7 @@ public sealed interface UserCommand {
     @Command
     record AcceptTermsCommand(
             @TargetAggregateIdentifier UserIdentifier userId,
-            TermsVersion version,
-            Instant requestedAt
+            TermsVersion version
     ) implements UserCommand {
     }
 }

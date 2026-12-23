@@ -1,18 +1,23 @@
 package com.joutio.identity.infrastructure.config;
 
+import com.joutio.identity.application.port.out.UserRepositoryPort;
+import com.joutio.identity.domain.model.AccountPolicy;
+import com.joutio.identity.infrastructure.properties.AppProperties;
+import com.joutio.identity.infrastructure.security.SignInTokenGenerator;
 import com.nimbusds.jose.jwk.source.JWKSource;
 import com.nimbusds.jose.proc.SecurityContext;
-import com.joutio.identity.domain.port.out.UserRepositoryPort;
-import com.joutio.identity.infrastructure.security.SuspendedAccountTokenGenerator;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.oauth2.server.authorization.token.DelegatingOAuth2TokenGenerator;
+import org.springframework.security.oauth2.server.authorization.token.JwtEncodingContext;
 import org.springframework.security.oauth2.server.authorization.token.JwtGenerator;
 import org.springframework.security.oauth2.server.authorization.token.OAuth2AccessTokenGenerator;
 import org.springframework.security.oauth2.server.authorization.token.OAuth2TokenCustomizer;
 import org.springframework.security.oauth2.server.authorization.token.OAuth2TokenGenerator;
-import org.springframework.security.oauth2.server.authorization.token.JwtEncodingContext;
+
+import java.time.Clock;
+import java.util.Set;
 
 /**
  * Générateur de tokens du serveur d'autorisation.
@@ -22,8 +27,8 @@ import org.springframework.security.oauth2.server.authorization.token.JwtEncodin
  * refresh token generator par {@link PublicClientRefreshTokenGenerator} afin d'émettre
  * des refresh tokens aux clients publics {@code web} et {@code mobile}.</p>
  *
- * <p>Le générateur est décoré par {@link SuspendedAccountTokenGenerator} : un compte
- * suspendu ne peut obtenir ni code échangé ni refresh token.</p>
+ * <p>Le générateur est décoré par {@link SignInTokenGenerator} : il ne délivre un jeton que selon la décision de
+ * connexion (compte suspendu refusé, actions requises d'un joueur avant tout jeton).</p>
  *
  * <p>⚠️ Le customizer JWT ({@code JwtTokenCustomizer}) doit être rattaché explicitement
  * au {@link JwtGenerator} : le générateur par défaut du framework le fait, pas un
@@ -35,7 +40,10 @@ public class OAuth2TokenConfig {
     @Bean
     public OAuth2TokenGenerator<?> tokenGenerator(JWKSource<SecurityContext> jwkSource,
                                                   OAuth2TokenCustomizer<JwtEncodingContext> jwtCustomizer,
-                                                  UserRepositoryPort userRepositoryPort) {
+                                                  UserRepositoryPort userRepositoryPort,
+                                                  AccountPolicy accountPolicy,
+                                                  AppProperties properties,
+                                                  Clock clock) {
         JwtGenerator jwtGenerator = new JwtGenerator(new NimbusJwtEncoder(jwkSource));
         jwtGenerator.setJwtCustomizer(jwtCustomizer);
 
@@ -46,6 +54,7 @@ public class OAuth2TokenConfig {
                 accessTokenGenerator,
                 new PublicClientRefreshTokenGenerator());
 
-        return new SuspendedAccountTokenGenerator(delegate, userRepositoryPort);
+        return new SignInTokenGenerator(delegate, userRepositoryPort, accountPolicy,
+                Set.copyOf(properties.security().toolClients()), clock);
     }
 }

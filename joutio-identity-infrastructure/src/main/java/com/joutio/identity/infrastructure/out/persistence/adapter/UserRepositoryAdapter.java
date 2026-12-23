@@ -1,9 +1,9 @@
 package com.joutio.identity.infrastructure.out.persistence.adapter;
 
-import com.joutio.identity.domain.model.EmailAddress;
+import com.joutio.identity.application.port.out.UserRepositoryPort;
 import com.joutio.identity.domain.identifier.UserIdentifier;
 import com.joutio.identity.domain.model.AccountStatus;
-import com.joutio.identity.domain.port.out.UserRepositoryPort;
+import com.joutio.identity.domain.model.EmailAddress;
 import com.joutio.identity.domain.query.AdminUser;
 import com.joutio.identity.domain.query.User;
 import com.joutio.identity.infrastructure.out.persistence.entity.UserJpaEntity;
@@ -82,7 +82,7 @@ public class UserRepositoryAdapter implements UserRepositoryPort {
         if (sorts.isEmpty()) {
             sorts.add(MOST_RECENT_FIRST);
         }
-        SearchRequest sorted = new SearchRequest(request.filters(), sorts, request.page());
+        SearchRequest sorted = new SearchRequest(request.query(), request.filters(), sorts, request.page());
         return catalog.findAll(sorted).map(UserJpaEntityMapper::toAdminUser);
     }
 

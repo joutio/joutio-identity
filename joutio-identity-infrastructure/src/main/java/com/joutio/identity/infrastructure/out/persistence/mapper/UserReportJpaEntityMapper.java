@@ -38,7 +38,7 @@ public final class UserReportJpaEntityMapper {
                 .comment(comment(entity.getComment()))
                 .context(entity.getContext())
                 .gameId(gameId)
-                .snapshot(new UserReportSnapshot(entity.getTargetPseudonym(), entity.getTargetAvatarOptions()))
+                .snapshot(new UserReportSnapshot(entity.getTargetPseudonym()))
                 .status(entity.getStatus())
                 .createdAt(entity.getCreatedAt())
                 .reviewedBy(reviewedBy)
@@ -62,7 +62,6 @@ public final class UserReportJpaEntityMapper {
             entity.setGameId(report.gameId().value());
         }
         entity.setTargetPseudonym(report.snapshot().pseudonym());
-        entity.setTargetAvatarOptions(report.snapshot().avatarOptions());
         entity.setStatus(report.status());
         entity.setCreatedAt(report.createdAt());
         if (report.reviewedBy() != null) {

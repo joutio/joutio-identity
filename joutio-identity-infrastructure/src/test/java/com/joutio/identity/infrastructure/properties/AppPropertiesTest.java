@@ -24,13 +24,13 @@ class AppPropertiesTest {
             assertThat(properties.authorizationServer().audience()).isEmpty();
             assertThat(properties.authorizationServer().adminEmails()).isEmpty();
 
-            assertThat(properties.security().loginPageUri()).isEqualTo("http://localhost:5173/login");
+            assertThat(properties.security().loginPageUri()).isEqualTo("http://localhost:5175/login");
             assertThat(properties.security().oauth2().successRedirectUri())
-                    .isEqualTo("http://localhost:5173/login?social=success");
+                    .isEqualTo("http://localhost:5175/login?social=success");
             assertThat(properties.security().oauth2().failureRedirectUri())
-                    .isEqualTo("http://localhost:5173/login?error");
+                    .isEqualTo("http://localhost:5175/login?error");
             assertThat(properties.security().cors().allowedOrigins())
-                    .containsExactly("http://localhost:5173");
+                    .containsExactly("http://localhost:5175");
             assertThat(properties.security().session().cookieName()).isEqualTo("AUTH_TX");
             assertThat(properties.security().session().cookieSameSite()).isEqualTo("Lax");
             assertThat(properties.security().session().cookieSecure()).isFalse();

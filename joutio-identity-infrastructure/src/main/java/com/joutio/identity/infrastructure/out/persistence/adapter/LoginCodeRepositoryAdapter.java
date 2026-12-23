@@ -1,8 +1,8 @@
 package com.joutio.identity.infrastructure.out.persistence.adapter;
 
+import com.joutio.identity.application.port.out.LoginCodeRepositoryPort;
 import com.joutio.identity.domain.model.EmailAddress;
 import com.joutio.identity.domain.model.LoginCode;
-import com.joutio.identity.domain.port.out.LoginCodeRepositoryPort;
 import com.joutio.identity.infrastructure.out.persistence.entity.LoginCodeJpaEntity;
 import com.joutio.identity.infrastructure.out.persistence.repository.LoginCodeJpaRepository;
 import org.jmolecules.architecture.hexagonal.SecondaryAdapter;

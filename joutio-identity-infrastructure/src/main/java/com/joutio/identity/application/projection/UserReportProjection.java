@@ -1,9 +1,9 @@
 package com.joutio.identity.application.projection;
 
+import com.joutio.identity.application.port.out.UserReportRepositoryPort;
+import com.joutio.identity.application.port.out.UserRepositoryPort;
 import com.joutio.identity.domain.event.UserReportEvent;
 import com.joutio.identity.domain.exception.UserReportProblems;
-import com.joutio.identity.domain.port.out.UserReportRepositoryPort;
-import com.joutio.identity.domain.port.out.UserRepositoryPort;
 import com.joutio.identity.domain.query.UserReport;
 import org.axonframework.config.ProcessingGroup;
 import org.axonframework.eventhandling.EventHandler;

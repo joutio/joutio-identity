@@ -1,26 +1,26 @@
 package com.joutio.identity.application.service;
 
+import com.joutio.identity.application.port.out.UserRepositoryPort;
 import com.joutio.identity.domain.command.UserCommand;
 import com.joutio.identity.domain.exception.UserProblems;
 import com.joutio.identity.domain.identifier.UserIdentifier;
 import com.joutio.identity.domain.model.EmailAddress;
 import com.joutio.identity.domain.model.SocialProvider;
-import com.joutio.identity.domain.port.out.UserRepositoryPort;
 import com.joutio.identity.domain.query.User;
+import org.axonframework.commandhandling.CommandExecutionException;
 import org.axonframework.commandhandling.gateway.CommandGateway;
+import org.jmolecules.ddd.annotation.Service;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.jmolecules.ddd.annotation.Service;
 import org.springframework.stereotype.Component;
 
-import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
 /**
  * Résolution d'un compte depuis une identité sociale (Google, Facebook), partagée par la connexion navigateur et la
- * connexion native mobile : création au premier login, liaison du provider à un compte existant (même email), refus
- * d'un compte suspendu.
+ * connexion native mobile : création au premier login, liaison du provider à un compte existant (même email). La
+ * connexion qui suit ({@code SignInService}) refuse un compte suspendu.
  */
 @Service
 @Component
@@ -30,59 +30,49 @@ public class SocialUserService {
 
     private final UserRepositoryPort users;
     private final CommandGateway commands;
-    private final RegisteredUserWaiter registeredUserWaiter;
+    private final ProjectedUserCommands accounts;
 
     public SocialUserService(UserRepositoryPort users,
                              CommandGateway commands,
-                             RegisteredUserWaiter registeredUserWaiter) {
+                             ProjectedUserCommands accounts) {
         this.users = users;
         this.commands = commands;
-        this.registeredUserWaiter = registeredUserWaiter;
+        this.accounts = accounts;
     }
 
-    /**
-     * Le compte de l'email social, créé si nécessaire.
-     *
-     * @throws UserProblems.AccountSuspendedProblem si le compte est suspendu
-     */
+    /** Le compte de l'email social, créé si nécessaire. */
     public User resolveOrCreate(String rawEmail, SocialProvider provider) {
         if (rawEmail == null || rawEmail.isBlank()) {
             throw new UserProblems.SocialEmailMissingProblem();
         }
         EmailAddress email = new EmailAddress(rawEmail);
-        Instant now = Instant.now();
         Optional<User> existing = users.findByEmail(email);
         if (existing.isPresent()) {
-            return signIn(existing.get(), provider, now);
+            return linked(existing.get(), provider);
         }
 
         logger.info("Creating new user from social provider: provider={}", provider);
         UserIdentifier userId = new UserIdentifier(UUID.randomUUID().toString());
         try {
-            commands.send(new UserCommand.RegisterUserCommand(userId, email, provider, now)).join();
-            registeredUserWaiter.awaitReadable(userId);
+            accounts.send(new UserCommand.RegisterUserCommand(userId, email, provider), _ -> true);
             return users.findById(userId).orElseThrow();
-        } catch (RuntimeException exception) {
+        } catch (CommandExecutionException exception) {
             // Inscription concurrente : le compte existe déjà.
             User concurrent = users.findByEmail(email).orElseThrow(() -> exception);
-            return signIn(concurrent, provider, now);
+            return linked(concurrent, provider);
         }
     }
 
-    private User signIn(User user, SocialProvider provider, Instant now) {
-        if (user.suspended(now)) {
-            logger.warn("Social login refused for suspended user: userId={}", user.userId());
-            throw UserProblems.AccountSuspendedProblem.of(user);
-        }
+    private User linked(User user, SocialProvider provider) {
         if (!user.linkedSocialAccounts().contains(provider)) {
-            link(user.userId(), provider, now);
+            link(user.userId(), provider);
         }
         return user;
     }
 
-    private void link(UserIdentifier userId, SocialProvider provider, Instant now) {
+    private void link(UserIdentifier userId, SocialProvider provider) {
         try {
-            commands.send(new UserCommand.LinkSocialProviderCommand(userId, provider, now)).join();
+            commands.send(new UserCommand.LinkSocialProviderCommand(userId, provider)).join();
         } catch (RuntimeException exception) {
             logger.warn("Failed to link provider {} to user {}: {}", provider, userId, exception.getMessage());
         }

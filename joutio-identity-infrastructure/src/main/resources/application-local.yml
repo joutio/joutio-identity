@@ -19,18 +19,9 @@ spring:
           web:
             registration:
               redirect-uris:
-                - http://localhost:3000/callback
-                - http://localhost:3000/auth/callback
-                - http://localhost:5173/callback
-                - http://localhost:5174/callback
                 - http://localhost:5175/callback
-                - http://localhost:4200/callback
               post-logout-redirect-uris:
-                - http://localhost:3000
-                - http://localhost:5173
-                - http://localhost:5174
                 - http://localhost:5175
-                - http://localhost:4200
           mobile:
             registration:
               redirect-uris:

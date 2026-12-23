@@ -1,23 +1,23 @@
 package com.joutio.identity.application.service;
 
 import com.joutio.identity.application.config.LoginCodeSettings;
+import com.joutio.identity.application.port.in.PasswordlessAuthUseCase;
+import com.joutio.identity.application.port.out.EmailSenderPort;
+import com.joutio.identity.application.port.out.LoginCodeRepositoryPort;
+import com.joutio.identity.application.port.out.UserRepositoryPort;
 import com.joutio.identity.domain.command.UserCommand;
 import com.joutio.identity.domain.exception.UserProblems;
 import com.joutio.identity.domain.identifier.UserIdentifier;
 import com.joutio.identity.domain.model.EmailAddress;
 import com.joutio.identity.domain.model.LoginCode;
 import com.joutio.identity.domain.model.LoginCodeRules;
-import com.joutio.identity.domain.port.in.PasswordlessAuthUseCase;
-import com.joutio.identity.domain.port.out.EmailSenderPort;
-import com.joutio.identity.domain.port.out.LoginCodeRepositoryPort;
-import com.joutio.identity.domain.port.out.UserRepositoryPort;
 import com.joutio.identity.domain.query.User;
 import com.joutio.microservice.core.domain.constant.JoutioConstants;
-import org.axonframework.commandhandling.gateway.CommandGateway;
+import org.axonframework.commandhandling.CommandExecutionException;
+import org.jmolecules.ddd.annotation.Service;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.jmolecules.ddd.annotation.Service;
 import org.springframework.stereotype.Component;
 
 import java.security.SecureRandom;
@@ -25,7 +25,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.concurrent.CompletionException;
 
 /**
  * Authentification passwordless par code à usage unique (OTP email).
@@ -42,25 +41,22 @@ public class PasswordlessAuthService implements PasswordlessAuthUseCase {
     private final LoginCodeRepositoryPort loginCodes;
     private final EmailSenderPort emailSender;
     private final UserRepositoryPort users;
-    private final CommandGateway commands;
+    private final ProjectedUserCommands accounts;
     private final PasswordEncoder passwordEncoder;
-    private final RegisteredUserWaiter registeredUserWaiter;
     private final LoginCodeSettings settings;
     private final SecureRandom secureRandom = new SecureRandom();
 
     public PasswordlessAuthService(LoginCodeRepositoryPort loginCodes,
                                    EmailSenderPort emailSender,
                                    UserRepositoryPort users,
-                                   CommandGateway commands,
+                                   ProjectedUserCommands accounts,
                                    PasswordEncoder passwordEncoder,
-                                   RegisteredUserWaiter registeredUserWaiter,
                                    LoginCodeSettings settings) {
         this.loginCodes = loginCodes;
         this.emailSender = emailSender;
         this.users = users;
-        this.commands = commands;
+        this.accounts = accounts;
         this.passwordEncoder = passwordEncoder;
-        this.registeredUserWaiter = registeredUserWaiter;
         this.settings = settings;
         if (settings.loadTestEnabled()) {
             logger.warn("Load-test login enabled: emails @{} receive a fixed code without email delivery",
@@ -126,25 +122,19 @@ public class PasswordlessAuthService implements PasswordlessAuthUseCase {
 
         Optional<User> existing = users.findByEmail(normalized);
         if (existing.isEmpty()) {
-            UserIdentifier userId = register(normalized, now);
-            return new AuthenticatedUser(userId, normalized);
+            return new AuthenticatedUser(register(normalized), normalized);
         }
         User user = existing.get();
-        if (user.suspended(now)) {
-            logger.warn("Login refused for suspended user: userId={}", user.userId());
-            throw UserProblems.AccountSuspendedProblem.of(user);
-        }
         return new AuthenticatedUser(user.userId(), user.email());
     }
 
     /** Inscrit le compte ; sur une inscription concurrente (sociale), rend le compte déjà créé. */
-    private UserIdentifier register(EmailAddress email, Instant now) {
+    private UserIdentifier register(EmailAddress email) {
         UserIdentifier userId = new UserIdentifier(UUID.randomUUID().toString());
         try {
-            commands.send(new UserCommand.RegisterUserCommand(userId, email, null, now)).join();
-            registeredUserWaiter.awaitReadable(userId);
+            accounts.send(new UserCommand.RegisterUserCommand(userId, email, null), _ -> true);
             return userId;
-        } catch (CompletionException exception) {
+        } catch (CommandExecutionException exception) {
             return users.findByEmail(email)
                     .map(User::userId)
                     .orElseThrow(() -> exception);

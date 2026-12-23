@@ -49,6 +49,7 @@ public final class UserJpaEntityMapper {
                 .premiums(premiums)
                 .birthDate(entity.getBirthDate())
                 .termsVersion(termsVersion(entity.getTermsVersion()))
+                .staff(entity.isStaff())
                 .termsAcceptedAt(entity.getTermsAcceptedAt())
                 .version(entity.getVersion())
                 .build();
@@ -83,6 +84,7 @@ public final class UserJpaEntityMapper {
         writePremiums(user.premiums(), entity);
         entity.setBirthDate(user.birthDate());
         entity.setTermsVersion(text(user.termsVersion()));
+        entity.setStaff(user.staff());
         entity.setTermsAcceptedAt(user.termsAcceptedAt());
         entity.setVersion(user.version());
     }

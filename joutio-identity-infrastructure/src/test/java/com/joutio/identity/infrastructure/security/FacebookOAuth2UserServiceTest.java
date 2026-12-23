@@ -1,6 +1,7 @@
 package com.joutio.identity.infrastructure.security;
 
 import com.joutio.identity.domain.model.EmailAddress;
+import com.joutio.identity.application.port.in.SignInUseCase;
 import com.joutio.identity.application.service.SocialUserService;
 import com.joutio.identity.domain.exception.UserProblems;
 import com.joutio.identity.domain.event.UserEvent;
@@ -18,6 +19,7 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -26,9 +28,10 @@ import static org.mockito.Mockito.when;
 class FacebookOAuth2UserServiceTest {
 
     private final SocialUserService socialUserService = mock(SocialUserService.class);
+    private final SignInUseCase signIns = mock(SignInUseCase.class);
     private final Roles roles = mock(Roles.class);
     private final FacebookOAuth2UserService service =
-            new FacebookOAuth2UserService(socialUserService, roles);
+            new FacebookOAuth2UserService(socialUserService, signIns, roles);
 
     @Test
     void rejectsMissingEmailWithoutResolvingUser() {
@@ -50,7 +53,7 @@ class FacebookOAuth2UserServiceTest {
                 new EmailAddress("player@example.com"), SocialProvider.FACEBOOK, Instant.now()), 0);
         when(socialUserService.resolveOrCreate(" Player@Example.COM ", SocialProvider.FACEBOOK))
                 .thenReturn(user);
-        when(roles.forUser("user-1", "player@example.com"))
+        when(roles.forUser(new UserIdentifier("user-1")))
                 .thenReturn(List.of(new SimpleGrantedAuthority("ROLE_USER")));
 
         DefaultOAuth2User facebookUser = new DefaultOAuth2User(
@@ -70,8 +73,11 @@ class FacebookOAuth2UserServiceTest {
 
     @Test
     void mapsSuspendedAccountToOAuth2Error() {
-        when(socialUserService.resolveOrCreate("player@example.com", SocialProvider.FACEBOOK))
-                .thenThrow(new UserProblems.AccountSuspendedProblem(new UserIdentifier("user-1"), null, null));
+        User user = User.registered(new UserEvent.UserRegisteredEvent(new UserIdentifier("user-1"),
+                new EmailAddress("player@example.com"), SocialProvider.FACEBOOK, Instant.now()), 0);
+        when(socialUserService.resolveOrCreate("player@example.com", SocialProvider.FACEBOOK)).thenReturn(user);
+        doThrow(new UserProblems.AccountSuspendedProblem(new UserIdentifier("user-1"), null, null))
+                .when(signIns).requireAdmissible(new UserIdentifier("user-1"));
 
         DefaultOAuth2User facebookUser = new DefaultOAuth2User(
                 List.of(new SimpleGrantedAuthority("ROLE_USER")),

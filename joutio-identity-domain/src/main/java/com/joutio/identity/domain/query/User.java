@@ -1,5 +1,6 @@
 package com.joutio.identity.domain.query;
 
+import com.joutio.identity.domain.model.SignInAccount;
 import com.joutio.identity.domain.model.TermsVersion;
 import com.joutio.identity.domain.model.EmailAddress;
 import com.joutio.identity.domain.event.UserEvent;
@@ -27,6 +28,7 @@ import java.util.Set;
  * au statut {@link AccountStatus#DELETED}. Les règles qui dépendent de l'heure (suspension échue, Premium effectif) se
  * jugent à la lecture.
  *
+ * @param staff   administrateur de Joutio ({@code UserStaffGrantedEvent}) : donne {@code ROLE_ADMIN} au jeton
  * @param version séquence du dernier événement appliqué
  */
 @QueryModel
@@ -42,6 +44,7 @@ public record User(
         @Nullable LocalDate birthDate,
         @Nullable TermsVersion termsVersion,
         @Nullable Instant termsAcceptedAt,
+        boolean staff,
         long version
 ) {
 
@@ -78,6 +81,9 @@ public record User(
             case UserEvent.UserReinstatedEvent reinstated -> reinstated(reinstated);
             case UserEvent.UserPremiumGrantedEvent granted -> granted(granted);
             case UserEvent.UserPremiumRevokedEvent revoked -> revoked(revoked);
+            case UserEvent.UserPremiumExpiredEvent ignored -> this;
+            case UserEvent.UserStaffGrantedEvent ignored -> toBuilder().staff(true).build();
+            case UserEvent.UserStaffRevokedEvent ignored -> toBuilder().staff(false).build();
             case UserEvent.UserBirthDateUpdatedEvent updated -> toBuilder().birthDate(updated.birthDate()).build();
             case UserEvent.UserTermsAcceptedEvent accepted -> toBuilder()
                     .termsVersion(accepted.version())
@@ -98,7 +104,7 @@ public record User(
 
     /** Le dernier droit accordé et non retiré, échu ou non ; {@code null} sinon. */
     public @Nullable UserPremium currentPremium() {
-        if (premiums.isEmpty() || premiums.getLast().isRevoked()) {
+        if (premiums.isEmpty() || premiums.getLast().revokedAt() != null) {
             return null;
         }
         return premiums.getLast();
@@ -114,6 +120,11 @@ public record User(
             until = premium.premiumUntil();
         }
         return PremiumRules.isEffective(status, suspendedUntil(), source, until, now);
+    }
+
+    /** Ce que la connexion regarde du compte ({@code SignInRules}). */
+    public SignInAccount signInAccount() {
+        return new SignInAccount(status, suspendedUntil(), createdAt, birthDate, termsVersion);
     }
 
     /** Suspension effective : une suspension temporaire échue ne compte plus. */
@@ -195,6 +206,6 @@ public record User(
     /** Anonymisé : sans provider, historique, date de naissance ni CGU. */
     private User deleted() {
         return new User(userId, deletedEmail(userId), Set.of(), createdAt, AccountStatus.DELETED, List.of(),
-                List.of(), null, null, null, version);
+                List.of(), null, null, null, false, version);
     }
 }

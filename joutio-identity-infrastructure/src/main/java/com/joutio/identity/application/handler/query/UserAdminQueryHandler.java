@@ -1,8 +1,8 @@
 package com.joutio.identity.application.handler.query;
 
+import com.joutio.identity.application.port.out.UserReportRepositoryPort;
+import com.joutio.identity.application.port.out.UserRepositoryPort;
 import com.joutio.identity.domain.exception.UserProblems;
-import com.joutio.identity.domain.port.out.UserReportRepositoryPort;
-import com.joutio.identity.domain.port.out.UserRepositoryPort;
 import com.joutio.identity.domain.query.AdminUser;
 import com.joutio.identity.domain.query.AdminUserDetail;
 import com.joutio.identity.domain.query.User;
@@ -14,6 +14,7 @@ import com.joutio.microservice.core.infrastructure.in.api.response.SearchRespons
 import org.axonframework.queryhandling.QueryHandler;
 import org.springframework.stereotype.Component;
 
+import java.time.Clock;
 import java.util.List;
 
 /**
@@ -25,10 +26,12 @@ public class UserAdminQueryHandler {
 
     private final UserRepositoryPort users;
     private final UserReportRepositoryPort reports;
+    private final Clock clock;
 
-    public UserAdminQueryHandler(UserRepositoryPort users, UserReportRepositoryPort reports) {
+    public UserAdminQueryHandler(UserRepositoryPort users, UserReportRepositoryPort reports, Clock clock) {
         this.users = users;
         this.reports = reports;
+        this.clock = clock;
     }
 
     @QueryHandler
@@ -43,7 +46,8 @@ public class UserAdminQueryHandler {
         User user = users.findById(query.userId())
                 .orElseThrow(() -> new UserProblems.UserNotFoundProblem(query.userId()));
         List<UserReport> received = reports.findByTargetUserId(query.userId());
-        return new AdminUserDetail(adminUser, user.suspensions(), user.premiums(), received);
+        return new AdminUserDetail(adminUser, user.currentSuspension(), user.currentPremium(),
+                user.premiumActive(clock.instant()), user.suspensions(), user.premiums(), received);
     }
 
     @QueryHandler

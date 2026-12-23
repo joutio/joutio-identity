@@ -142,7 +142,7 @@
     button.disabled = true
     showError('')
     try {
-      const response = await post('/api/auth/web/login-with-code', { email, code })
+      const response = await post('/api/auth/tools/login-with-code', { email, code })
       if (response.ok) {
         // Session identity ouverte : reprise de l'autorisation de l'outil.
         location.assign('/sign-in/continue')

@@ -1,8 +1,8 @@
 package com.joutio.identity.infrastructure.security;
 
+import com.joutio.identity.application.port.out.UserRepositoryPort;
 import com.joutio.identity.domain.model.EmailAddress;
 import com.joutio.identity.domain.query.User;
-import com.joutio.identity.domain.port.out.UserRepositoryPort;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.authentication.LockedException;
@@ -47,7 +47,7 @@ public class UserDetailsServiceImpl implements UserDetailsService {
         return new UserPrincipal(
                 user.userId().value(),
                 user.email().value(),
-                roles.forUser(user.userId().value(), user.email().value())
+                roles.forUser(user.userId())
         );
     }
 }

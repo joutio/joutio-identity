@@ -1,10 +1,10 @@
 package com.joutio.identity.infrastructure.out.mail;
 
+import com.joutio.identity.application.port.out.EmailSenderPort;
 import com.joutio.identity.domain.model.EmailAddress;
-import org.jmolecules.architecture.hexagonal.SecondaryAdapter;
 import com.joutio.identity.domain.model.UserSuspensionReason;
-import com.joutio.identity.domain.port.out.EmailSenderPort;
 import com.joutio.identity.infrastructure.properties.AppProperties;
+import org.jmolecules.architecture.hexagonal.SecondaryAdapter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.MediaType;

@@ -1,10 +1,10 @@
 package com.joutio.identity.infrastructure.out.persistence.adapter;
 
+import com.joutio.identity.application.port.out.UserReportRepositoryPort;
 import com.joutio.identity.domain.identifier.UserIdentifier;
 import com.joutio.identity.domain.identifier.UserReportIdentifier;
 import com.joutio.identity.domain.identifier.UserReportThreadIdentifier;
 import com.joutio.identity.domain.model.UserReportStatus;
-import com.joutio.identity.domain.port.out.UserReportRepositoryPort;
 import com.joutio.identity.domain.query.UserReport;
 import com.joutio.identity.infrastructure.out.persistence.entity.UserReportJpaEntity;
 import com.joutio.identity.infrastructure.out.persistence.mapper.UserReportJpaEntityMapper;

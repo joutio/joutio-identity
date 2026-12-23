@@ -1,8 +1,8 @@
 package com.joutio.identity.infrastructure.out.persistence.adapter;
 
+import com.joutio.identity.application.port.out.AccountDeletionAuditPort;
 import com.joutio.identity.domain.identifier.AccountDeletionIdentifier;
 import com.joutio.identity.domain.identifier.UserIdentifier;
-import com.joutio.identity.domain.port.out.AccountDeletionAuditPort;
 import com.joutio.identity.infrastructure.out.persistence.entity.AccountDeletionAuditJpaEntity;
 import com.joutio.identity.infrastructure.out.persistence.repository.AccountDeletionAuditJpaRepository;
 import org.jmolecules.architecture.hexagonal.SecondaryAdapter;

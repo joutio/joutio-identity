@@ -1,8 +1,8 @@
 package com.joutio.identity.infrastructure.out.persistence.adapter;
 
-import com.joutio.identity.domain.model.EmailAddress;
+import com.joutio.identity.application.port.out.EmailClaimPort;
 import com.joutio.identity.domain.identifier.UserIdentifier;
-import com.joutio.identity.domain.port.out.EmailClaimPort;
+import com.joutio.identity.domain.model.EmailAddress;
 import com.joutio.identity.infrastructure.out.persistence.entity.EmailClaimJpaEntity;
 import com.joutio.identity.infrastructure.out.persistence.repository.EmailClaimJpaRepository;
 import org.jmolecules.architecture.hexagonal.SecondaryAdapter;

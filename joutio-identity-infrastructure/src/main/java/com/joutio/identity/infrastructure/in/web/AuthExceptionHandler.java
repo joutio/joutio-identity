@@ -20,7 +20,7 @@ import java.net.URI;
  * <p>Les clients affichent {@code detail} tel quel ; {@code type} reste stable pour un
  * éventuel traitement programmatique.</p>
  */
-@RestControllerAdvice(assignableTypes = {WebAuthController.class, MobileAuthController.class})
+@RestControllerAdvice(assignableTypes = {WebAuthController.class, MobileAuthController.class, ToolAuthController.class})
 @PrimaryAdapter
 public class AuthExceptionHandler {
 

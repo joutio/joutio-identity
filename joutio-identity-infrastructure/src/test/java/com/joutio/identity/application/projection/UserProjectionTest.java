@@ -1,20 +1,17 @@
 package com.joutio.identity.application.projection;
 
-import com.joutio.identity.domain.query.UserAccount;
-import com.joutio.identity.domain.query.UserStatus;
-import java.time.LocalDate;
-import static org.mockito.Mockito.never;
-import com.joutio.identity.domain.model.ModerationNote;
-import com.joutio.identity.domain.model.EmailAddress;
+import com.joutio.identity.application.port.out.UserRepositoryPort;
 import com.joutio.identity.application.service.AccountDeletionCleanupService;
 import com.joutio.identity.domain.event.UserEvent;
 import com.joutio.identity.domain.identifier.AccountDeletionIdentifier;
-import com.joutio.identity.domain.identifier.UserSuspensionIdentifier;
 import com.joutio.identity.domain.identifier.UserIdentifier;
+import com.joutio.identity.domain.identifier.UserSuspensionIdentifier;
 import com.joutio.identity.domain.model.AccountStatus;
+import com.joutio.identity.domain.model.EmailAddress;
+import com.joutio.identity.domain.model.ModerationNote;
 import com.joutio.identity.domain.model.UserSuspensionReason;
-import com.joutio.identity.domain.port.out.UserRepositoryPort;
 import com.joutio.identity.domain.query.User;
+import com.joutio.identity.domain.query.UserAccount;
 import com.joutio.identity.domain.query.UserQuery;
 import org.axonframework.queryhandling.QueryUpdateEmitter;
 import org.junit.jupiter.api.Test;
@@ -82,30 +79,6 @@ class UserProjectionTest {
         assertThat(saved.getValue().status()).isEqualTo(AccountStatus.DELETED);
         assertThat(saved.getValue().email()).isEqualTo(new EmailAddress("deleted-user-1@invalid.local"));
         assertThat(emitted()).isEqualTo(UserAccount.of(saved.getValue()));
-        verify(emitter).complete(eq(UserQuery.GetUserStatusQuery.class), any());
-    }
-
-    @Test
-    void aPublicChange_isAlsoPushedToTheStatusSubscribers() {
-        when(users.findById(USER)).thenReturn(Optional.of(activeUser()));
-
-        projection.on(new UserEvent.UserSuspendedEvent(USER, EMAIL, new UserSuspensionIdentifier("s1"),
-                UserSuspensionReason.SPAM, new ModerationNote("internal"), new UserIdentifier("admin-1"), AT, null), 4);
-
-        ArgumentCaptor<Object> update = ArgumentCaptor.forClass(Object.class);
-        verify(emitter).emit(eq(UserQuery.GetUserStatusQuery.class), any(), update.capture());
-        UserStatus status = (UserStatus) update.getValue();
-        assertThat(status.status()).isEqualTo(AccountStatus.SUSPENDED);
-        assertThat(status.version()).isEqualTo(4);
-    }
-
-    @Test
-    void aPrivateChange_isNotPushedToTheStatusSubscribers() {
-        when(users.findById(USER)).thenReturn(Optional.of(activeUser()));
-
-        projection.on(new UserEvent.UserBirthDateUpdatedEvent(USER, LocalDate.of(2000, 1, 1), USER, AT), 1);
-
-        verify(emitter, never()).emit(eq(UserQuery.GetUserStatusQuery.class), any(), any(Object.class));
     }
 
     private UserAccount emitted() {

@@ -1,10 +1,10 @@
 package com.joutio.identity.application.service;
 
+import com.joutio.identity.application.port.out.UserRepositoryPort;
 import com.joutio.identity.domain.command.UserCommand;
 import com.joutio.identity.domain.identifier.UserIdentifier;
 import com.joutio.identity.domain.model.ModerationNote;
 import com.joutio.identity.domain.model.SuspensionReinstatementReason;
-import com.joutio.identity.domain.port.out.UserRepositoryPort;
 import com.joutio.microservice.core.domain.constant.JoutioConstants;
 import org.axonframework.commandhandling.gateway.CommandGateway;
 import org.jmolecules.ddd.annotation.Service;
@@ -41,8 +41,7 @@ public class SuspensionExpiryService {
                     userId,
                     SuspensionReinstatementReason.EXPIRED,
                     NOTE,
-                    SYSTEM,
-                    now);
+                    SYSTEM);
             commands.send(command).whenComplete((result, error) -> {
                 if (error != null) {
                     logger.warn("Unable to reinstate expired suspension for user {}: {}", userId, error.getMessage());

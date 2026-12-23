@@ -1,11 +1,9 @@
 package com.joutio.identity.infrastructure.config;
 
-import com.joutio.identity.domain.model.EmailAddress;
+import com.joutio.identity.application.port.out.UserRepositoryPort;
 import com.joutio.identity.domain.command.UserCommand;
 import com.joutio.identity.domain.identifier.UserIdentifier;
-import com.joutio.identity.domain.port.out.UserRepositoryPort;
-import java.time.Instant;
-import com.joutio.microservice.core.domain.constant.JoutioConstants;
+import com.joutio.identity.domain.model.EmailAddress;
 import com.joutio.identity.infrastructure.properties.AppProperties;
 import com.joutio.microservice.core.domain.constant.JoutioConstants;
 import org.axonframework.commandhandling.gateway.CommandGateway;
@@ -69,8 +67,7 @@ public class DataSeeder implements CommandLineRunner {
             UserCommand.RegisterUserCommand command = new UserCommand.RegisterUserCommand(
                     userId,
                     new EmailAddress(JoutioConstants.SYSTEM_USER_EMAIL),
-                    null,
-                    Instant.now());
+                    null);
             commands.send(command).join();
             logger.info("✓ System user created: {}", userId);
         } catch (CompletionException exception) {

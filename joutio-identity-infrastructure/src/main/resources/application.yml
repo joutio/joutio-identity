@@ -10,6 +10,9 @@ spring:
   flyway:
     locations: classpath:db/migration/identity
 
+  jpa:
+    open-in-view: false
+
   security:
     oauth2:
       # Clients sortants de login social.
@@ -166,12 +169,12 @@ app:
   jwk:
     jwk-set: ${JOUTIO_IDENTITY_JWK:}
   security:
-    login-page-uri: ${JOUTIO_APP_LOGIN_URI:http://localhost:5173/login}
+    login-page-uri: ${JOUTIO_APP_LOGIN_URI:http://localhost:5175/login}
     oauth2:
-      success-redirect-uri: ${JOUTIO_APP_OAUTH2_SUCCESS_URI:http://localhost:5173/login?social=success}
-      failure-redirect-uri: ${JOUTIO_APP_OAUTH2_FAILURE_URI:http://localhost:5173/login?error}
+      success-redirect-uri: ${JOUTIO_APP_OAUTH2_SUCCESS_URI:http://localhost:5175/login?social=success}
+      failure-redirect-uri: ${JOUTIO_APP_OAUTH2_FAILURE_URI:http://localhost:5175/login?error}
     cors:
-      allowed-origins: ${JOUTIO_CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:5174,http://localhost:8081}
+      allowed-origins: ${JOUTIO_CORS_ALLOWED_ORIGINS:http://localhost:5174,http://localhost:5175,http://localhost:8081}
     session:
       cookie-same-site: ${JOUTIO_SESSION_COOKIE_SAME_SITE:Lax}
       cookie-secure: ${JOUTIO_SESSION_COOKIE_SECURE:false}

@@ -91,6 +91,30 @@ public sealed interface UserEvent extends DomainEvent {
     ) implements UserEvent {
     }
 
+    /** Droit Premium arrivé à son échéance ({@code expiredAt} = son {@code premiumUntil}), sans avoir été retiré. */
+    record UserPremiumExpiredEvent(
+            UserIdentifier userId,
+            UserPremiumIdentifier premiumId,
+            Instant expiredAt
+    ) implements UserEvent {
+    }
+
+    /** Le compte est nommé administrateur de Joutio ; le compte système l'est dès son inscription. */
+    record UserStaffGrantedEvent(
+            UserIdentifier userId,
+            UserIdentifier grantedBy,
+            Instant grantedAt
+    ) implements UserEvent {
+    }
+
+    /** Le compte n'est plus administrateur de Joutio. */
+    record UserStaffRevokedEvent(
+            UserIdentifier userId,
+            UserIdentifier revokedBy,
+            Instant revokedAt
+    ) implements UserEvent {
+    }
+
     /** Date de naissance renseignée ou corrigée. Donnée privée : aucun service hors d'identity ne la projette. */
     record UserBirthDateUpdatedEvent(
             UserIdentifier userId,

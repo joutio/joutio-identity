@@ -5,6 +5,7 @@ import org.jmolecules.ddd.types.Identifier;
 
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
+import org.jspecify.annotations.NonNull;
 
 /** Identifiant du fil de signalements d'un couple joueur signalé × signalant. Jamais nul ni vide ; sérialisé comme sa valeur, {@link #toString()} sert au routage d'Axon. */
 public record UserReportThreadIdentifier(String value) implements Identifier {
@@ -20,6 +21,7 @@ public record UserReportThreadIdentifier(String value) implements Identifier {
         return new UserReportThreadIdentifier(value);
     }
 
+    @NonNull
     @Override
     public String toString() {
         return value;

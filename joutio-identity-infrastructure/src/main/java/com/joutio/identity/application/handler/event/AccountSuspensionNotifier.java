@@ -1,7 +1,7 @@
 package com.joutio.identity.application.handler.event;
 
+import com.joutio.identity.application.port.out.EmailSenderPort;
 import com.joutio.identity.domain.event.UserEvent;
-import com.joutio.identity.domain.port.out.EmailSenderPort;
 import org.axonframework.config.ProcessingGroup;
 import org.axonframework.eventhandling.EventHandler;
 import org.slf4j.Logger;

@@ -9,6 +9,7 @@ import com.joutio.identity.infrastructure.security.PublicClientRefreshTokenAuthe
 import com.joutio.identity.infrastructure.security.PublicClientRefreshTokenAuthenticationProvider;
 import com.joutio.identity.infrastructure.security.ClientLoginEntryPoint;
 import com.joutio.identity.infrastructure.security.HostedSignIn;
+import com.joutio.identity.application.port.in.SignInUseCase;
 import com.joutio.identity.infrastructure.security.SocialLoginHandlers;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -159,7 +160,8 @@ public class AuthorizationServerConfig {
     @Order(5)
     public SecurityFilterChain defaultSecurityFilterChain(
             HttpSecurity http,
-            CorsConfigurationSource corsConfigurationSource) throws Exception {
+            CorsConfigurationSource corsConfigurationSource,
+            SignInUseCase signIns) throws Exception {
 
         http
                 .cors(cors -> cors.configurationSource(corsConfigurationSource))
@@ -181,7 +183,7 @@ public class AuthorizationServerConfig {
                         .userInfoEndpoint(userInfo -> userInfo
                                 .oidcUserService(oAuth2UserService)
                                 .userService(facebookOAuth2UserService))
-                        .successHandler(SocialLoginHandlers.success(oauth2SuccessRedirectUri))
+                        .successHandler(SocialLoginHandlers.success(oauth2SuccessRedirectUri, signIns))
                         .failureHandler(SocialLoginHandlers.failure(oauth2FailureRedirectUri)));
 
         return http.build();

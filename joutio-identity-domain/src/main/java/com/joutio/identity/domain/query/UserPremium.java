@@ -30,11 +30,7 @@ public record UserPremium(
         return new UserPremium(premiumId, source, premiumUntil, grantedBy, grantedAt, at, by, note);
     }
 
-    public boolean isRevoked() {
-        return revokedAt != null;
-    }
-
     public boolean isActive(Instant now) {
-        return !isRevoked() && PremiumRules.isActive(source, premiumUntil, now);
+        return revokedAt == null && PremiumRules.isActive(source, premiumUntil, now);
     }
 }

@@ -1,7 +1,7 @@
 package com.joutio.identity.infrastructure.out.security;
 
+import com.joutio.identity.application.port.out.AccessRevocationPort;
 import com.joutio.identity.domain.identifier.UserIdentifier;
-import com.joutio.identity.domain.port.out.AccessRevocationPort;
 import org.jmolecules.architecture.hexagonal.SecondaryAdapter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

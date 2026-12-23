@@ -57,6 +57,26 @@ class UserTest {
     }
 
     @Test
+    void apply_premiumExpiry_advancesTheVersionOnly() {
+        User granted = registered.apply(new UserEvent.UserPremiumGrantedEvent(USER, PREMIUM, PremiumSource.MANUAL,
+                NOW.plusSeconds(60), ADMIN, NOW), 1);
+        User expired = granted.apply(new UserEvent.UserPremiumExpiredEvent(USER, PREMIUM, NOW.plusSeconds(60)), 2);
+
+        assertEquals(granted.toBuilder().version(2).build(), expired);
+        assertFalse(expired.premiumActive(NOW.plusSeconds(60)));
+    }
+
+    @Test
+    void apply_staff_followsTheGrantAndTheRevocation() {
+        User granted = registered.apply(new UserEvent.UserStaffGrantedEvent(USER, ADMIN, NOW), 1);
+        User revoked = granted.apply(new UserEvent.UserStaffRevokedEvent(USER, ADMIN, NOW), 2);
+
+        assertTrue(granted.staff());
+        assertFalse(revoked.staff());
+        assertEquals(2, revoked.version());
+    }
+
+    @Test
     void apply_premium_isEffectiveUntilRevoked_andStaysInTheHistory() {
         User granted = registered.apply(new UserEvent.UserPremiumGrantedEvent(USER, PREMIUM, PremiumSource.MANUAL,
                 null, ADMIN, NOW), 1);

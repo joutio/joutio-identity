@@ -1,9 +1,9 @@
 package com.joutio.identity.infrastructure.out.persistence.adapter;
 
-import com.joutio.identity.domain.model.EmailAddress;
+import com.joutio.identity.application.port.out.AccountDeletionCodeRepositoryPort;
 import com.joutio.identity.domain.identifier.UserIdentifier;
 import com.joutio.identity.domain.model.AccountDeletionCode;
-import com.joutio.identity.domain.port.out.AccountDeletionCodeRepositoryPort;
+import com.joutio.identity.domain.model.EmailAddress;
 import com.joutio.identity.infrastructure.out.persistence.entity.AccountDeletionCodeJpaEntity;
 import com.joutio.identity.infrastructure.out.persistence.repository.AccountDeletionCodeJpaRepository;
 import org.jmolecules.architecture.hexagonal.SecondaryAdapter;

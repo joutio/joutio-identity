@@ -1,6 +1,7 @@
 package com.joutio.identity.infrastructure.security;
 
-import com.joutio.identity.domain.port.in.PasswordlessAuthUseCase;
+import com.joutio.identity.domain.identifier.UserIdentifier;
+import com.joutio.identity.domain.model.EmailAddress;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -27,7 +28,8 @@ public class WebSessionService {
         this.roles = roles;
     }
 
-    public void establishSession(PasswordlessAuthUseCase.AuthenticatedUser user,
+    public void establishSession(UserIdentifier userId,
+                                 EmailAddress email,
                                  HttpServletRequest request,
                                  HttpServletResponse response) {
         // Anti-fixation de session : renouvelle l'identifiant de session si elle existe.
@@ -35,11 +37,7 @@ public class WebSessionService {
             request.changeSessionId();
         }
 
-        UserPrincipal principal = new UserPrincipal(
-                user.userId().value(),
-                user.email().value(),
-                roles.forUser(user.userId().value(), user.email().value())
-        );
+        UserPrincipal principal = new UserPrincipal(userId.value(), email.value(), roles.forUser(userId));
         Authentication authentication = UsernamePasswordAuthenticationToken.authenticated(
                 principal, null, principal.getAuthorities());
 

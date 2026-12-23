@@ -78,6 +78,9 @@ public class UserJpaEntity {
     @Column(name = "terms_accepted_at")
     private Instant termsAcceptedAt;
 
+    @Column(name = "staff", nullable = false)
+    private boolean staff;
+
     @Column(name = "version", nullable = false)
     private long version;
 

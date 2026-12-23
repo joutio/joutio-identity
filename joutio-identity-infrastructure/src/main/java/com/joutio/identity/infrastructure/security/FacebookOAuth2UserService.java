@@ -1,5 +1,6 @@
 package com.joutio.identity.infrastructure.security;
 
+import com.joutio.identity.application.port.in.SignInUseCase;
 import com.joutio.identity.application.service.SocialUserService;
 import com.joutio.identity.domain.exception.UserProblems;
 import com.joutio.identity.domain.model.SocialProvider;
@@ -35,10 +36,12 @@ public class FacebookOAuth2UserService extends DefaultOAuth2UserService {
     public static final String EMAIL_MISSING_ERROR_CODE = "email_missing";
 
     private final SocialUserService socialUserService;
+    private final SignInUseCase signIns;
     private final Roles roles;
 
-    public FacebookOAuth2UserService(SocialUserService socialUserService, Roles roles) {
+    public FacebookOAuth2UserService(SocialUserService socialUserService, SignInUseCase signIns, Roles roles) {
         this.socialUserService = socialUserService;
+        this.signIns = signIns;
         this.roles = roles;
     }
 
@@ -59,12 +62,13 @@ public class FacebookOAuth2UserService extends DefaultOAuth2UserService {
 
         try {
             User user = socialUserService.resolveOrCreate(email, SocialProvider.FACEBOOK);
+            signIns.requireAdmissible(user.userId());
             logger.debug("Facebook user resolved: userId={}", user.userId());
             return new UserPrincipal(
                     user.userId().value(),
                     user.email().value(),
                     oauth2User.getAttributes(),
-                    roles.forUser(user.userId().value(), user.email().value())
+                    roles.forUser(user.userId())
             );
         } catch (UserProblems.AccountSuspendedProblem exception) {
             Object userId = exception.getContext() == null ? null : exception.getContext().get("userId");
